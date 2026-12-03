@@ -64,6 +64,17 @@ jobs:
             --exclude='verify_product.ps1' \
             ./ "$DEPLOY_USER@$DEPLOY_HOST:/var/www/alira/"
 
+      - name: Remove legacy LLS product footnotes
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+        run: |
+          ssh -i ~/.ssh/alira_deploy \
+            -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes \
+            "$DEPLOY_USER@$DEPLOY_HOST" \
+            'cd /var/www/alira && node scripts/cleanup-lls-product-descriptions.mjs'
+
       - name: Build, restart, and check site
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
