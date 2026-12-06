@@ -1,176 +1,78 @@
-name: Deploy production
-
+name: CRM - Arshin worker
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
-
+    inputs:
+      deploy:
+        description: "Install the two Arshin PHP files (false = validate only)"
+        type: boolean
+        default: false
 permissions:
   contents: read
-
 concurrency:
-  group: alira-production
+  group: crm-arshin-production
   cancel-in-progress: false
-
 jobs:
-  deploy:
+  validate:
     runs-on: ubuntu-latest
     steps:
-      - name: Check out source
-        uses: actions/checkout@v4
-
-      - name: Configure SSH
+      - uses: actions/checkout@v4
+      - name: Validate selected PHP files
+        run: |
+          php -l crm/metrology-crm-pack/arshin_watchdog_worker.php
+          php -l crm/metrology-crm-pack/cabinet_arshin.php
+  deploy:
+    if: inputs.deploy
+    needs: validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy selected files only
+        shell: bash
         env:
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
         run: |
+          set -euo pipefail
           test -n "$DEPLOY_SSH_KEY"
           test -n "$DEPLOY_KNOWN_HOSTS"
-          install -m 700 -d ~/.ssh
-          printf '%s' "$DEPLOY_SSH_KEY" | base64 --decode | tr -d '\r' > ~/.ssh/alira_deploy
-          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" | tr -d '\r' > ~/.ssh/known_hosts
-          chmod 600 ~/.ssh/alira_deploy ~/.ssh/known_hosts
-
-      - name: Sync application files
-        env:
-          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
-        run: |
           test -n "$DEPLOY_HOST"
           test -n "$DEPLOY_USER"
-          rsync -rlz \
-            -e 'ssh -i ~/.ssh/alira_deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes' \
-            --exclude='.git/' \
-            --exclude='.github/' \
-            --exclude='.next/' \
-            --exclude='node_modules/' \
-            --exclude='.env' \
-            --exclude='.env.*' \
-            --exclude='public/uploads/' \
-            --exclude='src/data/*.json' \
-            --exclude='scratch/' \
-            --exclude='deploy/' \
-            --exclude='sshnet/' \
-            --exclude='sshnet2020/' \
-            --exclude='sshnet.zip' \
-            --exclude='sshnet2020.zip' \
-            --exclude='project_handover.md' \
-            --exclude='SshTunnel.cs' \
-            --exclude='deploy_*.py' \
-            --exclude='restart_pm2.py' \
-            --exclude='restore_local_files.py' \
-            --exclude='ssh_check.py' \
-            --exclude='upload_pages.py' \
-            --exclude='verify_product.ps1' \
-            ./ "$DEPLOY_USER@$DEPLOY_HOST:/var/www/alira/"
-
-      - name: Remove legacy LLS product footnotes
-        env:
-          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
-        run: |
-          ssh -i ~/.ssh/alira_deploy \
-            -o IdentitiesOnly=yes \
-            -o StrictHostKeyChecking=yes \
-            "$DEPLOY_USER@$DEPLOY_HOST" \
-            'cd /var/www/alira && node scripts/cleanup-lls-product-descriptions.mjs'
-
-      - name: Build, restart, and check site
-        env:
-          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
-        run: |
-          ssh -i ~/.ssh/alira_deploy \
-            -o IdentitiesOnly=yes \
-            -o StrictHostKeyChecking=yes \
-            "$DEPLOY_USER@$DEPLOY_HOST" \
-            bash -s -- "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" <<'REMOTE'
+          install -m 700 -d ~/.ssh
+          printf '%s' "$DEPLOY_SSH_KEY" | base64 --decode > ~/.ssh/crm_deploy
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/crm_deploy ~/.ssh/known_hosts
+          opts=(-i ~/.ssh/crm_deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o BatchMode=yes)
+          target="$DEPLOY_USER@$DEPLOY_HOST"
+          stage=$(ssh "${opts[@]}" "$target" 'mktemp -d /tmp/crm-arshin.XXXXXXXX')
+          scp "${opts[@]}" crm/metrology-crm-pack/{arshin_watchdog_worker,cabinet_arshin}.php "$target:$stage/"
+          ssh "${opts[@]}" "$target" bash -s -- "$stage" "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" <<'REMOTE'
           set -euo pipefail
-
-          build_id="${1:?missing build id}"
-          build_dir=".next-release-${build_id}"
-          legacy_dir=".next-legacy-${build_id}"
-          swap_link=".next-swap-${build_id}"
-          rollback_link=".next-rollback-${build_id}"
-
-          cd /var/www/alira
-
-          # Remove inactive release directories before building to recover disk space.
-          # Preserve the build currently linked as .next so the live process stays untouched.
-          active_build=""
-          if [ -L .next ]; then
-            active_build="$(readlink -f .next || true)"
-          fi
-          for stale_build in .next-release-* .next-legacy-*; do
-            [ -e "$stale_build" ] || [ -L "$stale_build" ] || continue
-            stale_real="$(readlink -f "$stale_build" || true)"
-            if [ -n "$active_build" ] && [ "$stale_real" = "$active_build" ]; then
-              continue
-            fi
-            echo "Removing inactive build $stale_build"
-            if ! rm -rf -- "$stale_build"; then
-              echo "Could not fully remove inactive build $stale_build; continuing deployment" >&2
-            fi
+          stage="$1"
+          release="$2"
+          root=/var/www/crm
+          backup="/var/backups/alira-crm-arshin/$release"
+          test -f "$root/arshin_watchdog_worker.php"
+          test -w "$root"
+          test -w /var/backups || { echo 'Existing site deploy account has no CRM backup permissions'; exit 1; }
+          for f in arshin_watchdog_worker.php cabinet_arshin.php; do php -l "$stage/$f"; done
+          install -d -m 700 "$backup"
+          for f in arshin_watchdog_worker.php cabinet_arshin.php; do
+            if [ -f "$root/$f" ]; then cp -a "$root/$f" "$backup/$f"; fi
           done
-
-          # The old Next process runs as root. Build into an isolated directory so it
-          # cannot write into the files currently used by the live process.
-          if [ -d .next ] && [ ! -L .next ]; then
-            owner="$(stat -c '%U' .next)"
-            deploy_user="$(id -un)"
-            if [ "$owner" != "$deploy_user" ]; then
-              echo "Cannot switch .next: directory owner is $owner, deployment user is $deploy_user" >&2
-              exit 1
-            fi
-          fi
-          if [ -e "$build_dir" ]; then
-            echo "Build directory already exists: $build_dir" >&2
-            exit 1
-          fi
-
-          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-          npm ci
-          NEXT_DIST_DIR="$build_dir" npm run build
-          test -f "$build_dir/standalone/server.js"
-
-          previous_target=""
-          if [ -L .next ]; then
-            previous_target="$(readlink .next)"
-            ln -s "$build_dir" "$swap_link"
-            mv -Tf "$swap_link" .next
-          elif [ -e .next ]; then
-            mv .next "$legacy_dir"
-            previous_target="$legacy_dir"
-            ln -s "$build_dir" .next
-          else
-            ln -s "$build_dir" .next
-          fi
-
-          restore_previous() {
-            if [ -n "$previous_target" ]; then
-              ln -s "$previous_target" "$rollback_link"
-              mv -Tf "$rollback_link" .next
-              sudo -n /usr/local/sbin/alira-pm2-restart || true
-            fi
+          rollback() {
+            for f in arshin_watchdog_worker.php cabinet_arshin.php; do
+              if [ -f "$backup/$f" ]; then cp -a "$backup/$f" "$root/$f"; else rm -f -- "$root/$f"; fi
+            done
           }
-
-          if ! sudo -n /usr/local/sbin/alira-pm2-restart; then
-            echo "PM2 restart failed; restoring previous build" >&2
-            restore_previous
-            exit 1
-          fi
-
-          healthy=0
-          for i in $(seq 1 30); do
-            if curl --fail --silent --max-time 5 http://127.0.0.1:3000/ >/dev/null; then
-              healthy=1
-              break
-            fi
-            sleep 2
+          trap rollback ERR
+          for f in cabinet_arshin.php arshin_watchdog_worker.php; do
+            install -m 644 "$stage/$f" "$root/.$f.$release"
+            mv -f "$root/.$f.$release" "$root/$f"
+            php -l "$root/$f"
           done
+          trap - ERR
+          echo "Backup: $backup"
+          REMOTE
 
-          if [ "$healthy" -ne 1 ]; then
-            echo "Site did not become healthy on port 3000; restoring previous build" >&2
-            restore_previous
-            exit 1
-          fi
