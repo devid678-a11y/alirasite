@@ -35,10 +35,10 @@ jobs:
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
         run: |
           set -euo pipefail
-          test -n "$DEPLOY_SSH_KEY"
-          test -n "$DEPLOY_KNOWN_HOSTS"
-          test -n "$DEPLOY_HOST"
-          test -n "$DEPLOY_USER"
+          test -n "$DEPLOY_SSH_KEY" || { echo "Missing SSH key configuration"; exit 1; }
+          test -n "$DEPLOY_KNOWN_HOSTS" || { echo "Missing known hosts configuration"; exit 1; }
+          test -n "$DEPLOY_HOST" || { echo "Missing deploy host configuration"; exit 1; }
+          test -n "$DEPLOY_USER" || { echo "Missing deploy user configuration"; exit 1; }
           install -m 700 -d ~/.ssh
           printf '%s' "$DEPLOY_SSH_KEY" | base64 --decode > ~/.ssh/crm_deploy
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
@@ -46,6 +46,7 @@ jobs:
           opts=(-i ~/.ssh/crm_deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o BatchMode=yes)
           target="$DEPLOY_USER@$DEPLOY_HOST"
           stage=$(ssh "${opts[@]}" "$target" 'mktemp -d /tmp/crm-arshin.XXXXXXXX')
+          echo "SSH connection established"
           scp "${opts[@]}" crm/metrology-crm-pack/{arshin_watchdog_worker,cabinet_arshin}.php "$target:$stage/"
           ssh "${opts[@]}" "$target" bash -s -- "$stage" "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" <<'REMOTE'
           set -euo pipefail
@@ -53,8 +54,8 @@ jobs:
           release="$2"
           root=/var/www/crm
           backup="/var/backups/alira-crm-arshin/$release"
-          test -f "$root/arshin_watchdog_worker.php"
-          test -w "$root"
+          test -f "$root/arshin_watchdog_worker.php" || { echo "CRM worker missing at expected path"; exit 1; }
+          test -w "$root" || { echo "Existing site deploy account cannot write CRM directory"; exit 1; }
           test -w /var/backups || { echo 'Existing site deploy account has no CRM backup permissions'; exit 1; }
           for f in arshin_watchdog_worker.php cabinet_arshin.php; do php -l "$stage/$f"; done
           install -d -m 700 "$backup"
