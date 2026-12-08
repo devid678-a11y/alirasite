@@ -187,7 +187,7 @@ export async function searchGrsi(params: GrsiSearchParams) {
 }
 
 export async function searchArshinBySerial(serial: string, registry?: string, filters: { title?: string; organization?: string; designation?: string; page?: number; pageSize?: number; year?: string } = {}) {
-  const normalizedSerial = serial.trim();
+  const normalizedSerial = serial.trim().toUpperCase();
   const normalizedRegistry = registry?.trim() ?? "";
 
   if (normalizedSerial.length > 100) {
@@ -270,7 +270,7 @@ export async function searchArshinBySerial(serial: string, registry?: string, fi
     const seen = new Set<string>();
     const items: ArshinVerificationRecord[] = records
       .filter((record: Record<string, unknown>) => {
-        const recordSerial = String(record.mi_number ?? "").trim();
+        const recordSerial = String(record.mi_number ?? "").trim().toUpperCase();
         const recordRegistry = String(record.mit_number ?? "").trim();
         return (!normalizedSerial || recordSerial === normalizedSerial) &&
           (!normalizedRegistry || recordRegistry === normalizedRegistry) &&
