@@ -57,6 +57,17 @@ function RegistrySearchContent() {
   const [arshinSortKey, setArshinSortKey] = useState<ArshinSortKey>("verificationDate");
   const [arshinSortDirection, setArshinSortDirection] = useState<"asc" | "desc">("desc");
   const [expandedRecordId, setExpandedRecordId] = useState<string | null>(null);
+  const [ownerDetails, setOwnerDetails] = useState<Record<string, string>>({});
+  useEffect(() => {
+    if (!expandedRecordId) return;
+    const id = expandedRecordId;
+    const controller = new AbortController();
+    fetch(`/api/registry/owner?id=${encodeURIComponent(id)}`, { signal: controller.signal })
+      .then(response => { if (!response.ok) throw new Error(); return response.json(); })
+      .then(data => setOwnerDetails(previous => ({ ...previous, [id]: data.owner || "Не указан в ФГИС «АРШИН»" })))
+      .catch(() => { if (!controller.signal.aborted) setOwnerDetails(previous => ({ ...previous, [id]: "Не удалось загрузить сведения о владельце" })); });
+    return () => controller.abort();
+  }, [expandedRecordId]);
   const [totalPages, setTotalPages] = useState(1);
   const [arshinTotal, setArshinTotal] = useState<number | null>(null);
   const pageSize = [20, 50, 100].includes(Number(searchParams.get("size"))) ? Number(searchParams.get("size")) : 20;
@@ -707,7 +718,7 @@ function RegistrySearchContent() {
                                   {renderArshinDetailSection("Сведения о поверке", [
                                     ["Наименование организации-поверителя", item.organization],
                                     ["Условный шифр знака поверки", item.signCipher],
-                                    ["Владелец СИ", item.owner || "Не указан в доступных данных ФГИС «АРШИН»"],
+                                    ["Владелец СИ", item.owner || ownerDetails[item.id] || "Загрузка сведений…"],
                                     ["Тип поверки", item.verificationType],
                                     ["Дата поверки СИ", displayDate(item.verificationDate)],
                                     ["Поверка действительна до", displayDate(item.validDate)],
