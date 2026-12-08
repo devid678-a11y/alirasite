@@ -203,7 +203,7 @@ export async function searchArshinBySerial(serial: string, registry?: string, fi
     start: String((Math.max(1, filters.page || 1) - 1) * pageSize),
     sort: "verification_date desc",
   });
-  if (filters.year && /^\d{4}$/.test(filters.year)) query.set("verification_year", filters.year);
+  if (filters.year && /^\d{4}$/.test(filters.year)) query.set("year", filters.year);
   if (normalizedSerial) query.set("mi_number", normalizedSerial);
   if (filters.title) query.set("mit_title", filters.title);
   if (filters.organization) query.set("org_title", filters.organization);
@@ -229,7 +229,8 @@ export async function searchArshinBySerial(serial: string, registry?: string, fi
         return (!normalizedSerial || recordSerial === normalizedSerial) &&
           (!normalizedRegistry || recordRegistry === normalizedRegistry) &&
           /^[\w.-]+$/.test(String(record.vri_id ?? "")) &&
-          Boolean(normalizeArshinDate(record.verification_date));
+          Boolean(normalizeArshinDate(record.verification_date)) &&
+          (!filters.year || normalizeArshinDate(record.verification_date).startsWith(`${filters.year}-`));
       })
       .filter((record: Record<string, unknown>) => {
         const id = String(record.vri_id);
