@@ -19,7 +19,7 @@ import {
   ArrowUp,
   ArrowDown
 } from "lucide-react";
-import { searchGrsi, searchArshinBySerial, GrsiSearchParams, ArshinVerificationRecord } from "@/app/actions/grsi";
+import { searchGrsi, GrsiSearchParams, ArshinVerificationRecord } from "@/app/actions/grsi";
 import { useModal } from "@/context/ModalContext";
 import styles from "./grsi.module.css";
 
@@ -48,6 +48,7 @@ function RegistrySearchContent() {
 
   // Results state
   const requestId = useRef(0);
+  const arshinAbort = useRef<AbortController | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [results, setResults] = useState<any[]>([]);
@@ -196,7 +197,21 @@ function RegistrySearchContent() {
     setArshinResults([]);
     const id = ++requestId.current;
 
-    const res = await searchArshinBySerial(serial, registry, filters);
+    arshinAbort.current?.abort();
+    const controller = new AbortController();
+    arshinAbort.current = controller;
+    const params = new URLSearchParams({ serial, registry: registry || "", title: filters.title || "", organization: filters.organization || "", designation: filters.designation || "", page: String(filters.page || 1), pageSize: String(filters.pageSize || 20), year: filters.year || "" });
+    let res: { success: boolean; items: ArshinVerificationRecord[]; total?: number | null; totalPages?: number; error?: string };
+    try {
+      const response = await fetch(`/api/registry/verifications?${params}`, { signal: controller.signal });
+      if (!response.ok) throw new Error("Не удалось получить результаты поверок");
+      res = await response.json();
+    } catch {
+      if (controller.signal.aborted || id !== requestId.current) return;
+      setError("Не удалось загрузить результаты. Попробуйте ещё раз.");
+      setLoading(false);
+      return;
+    }
     if (id !== requestId.current) return;
     setLoading(false);
 
@@ -285,7 +300,7 @@ function RegistrySearchContent() {
     params.set("page", "1"); // Reset to page 1 on new search
     
     if (searchMode === "arshin") { ++requestId.current; setLoading(true); setArshinResults([]); }
-    if (params.toString() === searchParams.toString() && searchMode === "arshin") { performArshinSearch(fSerial, fGosnum, { title: fName, organization: fVendor, designation: fCategName, page: 1, pageSize, year: params.get("year") || "" }); } else router.push(`/registry?${params.toString()}`);
+    if (params.toString() === searchParams.toString() && searchMode === "arshin") { performArshinSearch(fSerial, fGosnum, { title: fName, organization: fVendor, designation: fCategName, page: 1, pageSize, year: params.get("year") || "" }); } else if (searchMode === "arshin") window.history.pushState(null, "", `/registry?${params.toString()}`); else router.push(`/registry?${params.toString()}`);
   };
 
   const handlePageChange = (newPage: number) => {
@@ -553,7 +568,7 @@ function RegistrySearchContent() {
             <span className={styles.filterLabel}>Год поверки:</span>
             <div className={styles.yearsList}>
               {["", ...Array.from({length: 17}, (_, i) => String(new Date().getFullYear() - i))].map(year => (
-                <button key={year} type="button" className={`${styles.yearBtn} ${(searchParams.get("year") || "") === year ? styles.yearBtnActive : ""}`} onClick={() => { const params = new URLSearchParams(searchParams.toString()); if (year) params.set("year", year); else params.delete("year"); params.set("page", "1"); router.push(`/registry?${params.toString()}`, {scroll: false}); }}>{year || "Все"}</button>
+                <button key={year} type="button" aria-pressed={(searchParams.get("year") || "") === year} className={`${styles.yearBtn} ${(searchParams.get("year") || "") === year ? styles.yearBtnActive : ""}`} onClick={() => { const params = new URLSearchParams(window.location.search); for (const [key, value] of [["f_name", fName], ["f_gosnum", fGosnum], ["f_vendor", fVendor], ["f_categ_name", fCategName], ["serial", fSerial]]) { if (value.trim()) params.set(key, value.trim()); else params.delete(key); } if (year) params.set("year", year); else params.delete("year"); params.set("page", "1"); window.history.pushState(null, "", `/registry?${params.toString()}`); }}>{year || "Все"}</button>
               ))}
             </div>
           </div>}
