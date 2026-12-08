@@ -13,6 +13,66 @@ export interface GrsiSearchParams {
   page?: number;
 }
 
+export interface ArshinVerificationRecord {
+  id: string;
+  serial: string;
+  registry: string;
+  title: string;
+  designation: string;
+  modification: string;
+  manufactureYear: string;
+  verificationDate: string;
+  validDate: string;
+  certificateNumber: string;
+  organization: string;
+  signCipher: string;
+  owner: string;
+  verificationType: string;
+  documentName: string;
+  passportMark: string;
+  instrumentMark: string;
+  verificationStandards: string;
+  verificationInstruments: string;
+  additionalInfo: string;
+  applicability: boolean | string | null;
+  url: string;
+}
+
+function normalizeArshinDate(value: unknown) {
+  if (typeof value !== "string") return "";
+  const dayFirst = value.match(/^(\d{2})\.(\d{2})\.(\d{4})$/);
+  if (dayFirst) return `${dayFirst[3]}-${dayFirst[2]}-${dayFirst[1]}`;
+  return value.match(/^\d{4}-\d{2}-\d{2}/)?.[0] ?? "";
+}
+
+function arshinText(record: Record<string, unknown>, ...keys: string[]) {
+  const nested = record.mi_info && typeof record.mi_info === "object" && !Array.isArray(record.mi_info)
+    ? record.mi_info as Record<string, unknown>
+    : null;
+  for (const source of nested ? [record, nested] : [record]) {
+    for (const key of keys) {
+      const value = source[key];
+      if (typeof value === "string" || typeof value === "number") {
+        const text = String(value).trim();
+        if (text) return text;
+      }
+      if (typeof value === "boolean") return value ? "��" : "���";
+      if (Array.isArray(value)) {
+        const text = value.map((item) => {
+          if (typeof item === "string" || typeof item === "number") return String(item).trim();
+          if (item && typeof item === "object") {
+            const entry = item as Record<string, unknown>;
+            return String(entry.title ?? entry.name ?? entry.number ?? "").trim();
+          }
+          return "";
+        }).filter(Boolean).join("; ");
+        if (text) return text;
+      }
+    }
+  }
+  return "";
+}
+
 export async function searchGrsi(params: GrsiSearchParams) {
   const page = params.page || 1;
   const pageSuffix = page > 1 ? `index_${page}/` : "";
@@ -121,7 +181,91 @@ export async function searchGrsi(params: GrsiSearchParams) {
     console.error("searchGrsi server action error:", err);
     return {
       success: false,
-      error: err.message || "Ошибка подключения к справочнику ГРСИ"
+      error: err.message || "�訡�� ������祭�� � �ࠢ�筨�� ����"
+    };
+  }
+}
+
+export async function searchArshinBySerial(serial: string, registry?: string) {
+  const normalizedSerial = serial.trim();
+  const normalizedRegistry = registry?.trim() ?? "";
+
+  if (!normalizedSerial || normalizedSerial.length > 100) {
+    return { success: false as const, items: [], error: "������ �����᪮� ����� �ਡ��" };
+  }
+  if (normalizedRegistry && !/^\d{1,10}-\d{2,4}$/.test(normalizedRegistry)) {
+    return { success: false as const, items: [], error: "�஢���� ����� ����" };
+  }
+
+  const query = new URLSearchParams({
+    mi_number: normalizedSerial,
+    rows: "100",
+    sort: "verification_date desc",
+  });
+  if (normalizedRegistry) query.set("mit_number", normalizedRegistry);
+
+  try {
+    const response = await fetch(`https://fgis.gost.ru/fundmetrology/eapi/vri?${query}`, {
+      signal: AbortSignal.timeout(10000),
+      next: { revalidate: 900 },
+    });
+    if (!response.ok) throw new Error(`���� <�����> �⢥⨫� � ����� ${response.status}`);
+
+    const data = await response.json();
+    const records = data.result?.items;
+    if (!Array.isArray(records)) throw new Error("���������� �⢥� ���� <�����>");
+
+    const seen = new Set<string>();
+    const items: ArshinVerificationRecord[] = records
+      .filter((record: Record<string, unknown>) => {
+        const recordSerial = String(record.mi_number ?? "").trim();
+        const recordRegistry = String(record.mit_number ?? "").trim();
+        return recordSerial === normalizedSerial &&
+          (!normalizedRegistry || recordRegistry === normalizedRegistry) &&
+          /^[\w.-]+$/.test(String(record.vri_id ?? "")) &&
+          Boolean(normalizeArshinDate(record.verification_date));
+      })
+      .filter((record: Record<string, unknown>) => {
+        const id = String(record.vri_id);
+        if (seen.has(id)) return false;
+        seen.add(id);
+        return true;
+      })
+      .map((record: Record<string, unknown>) => ({
+        id: String(record.vri_id),
+        serial: arshinText(record, "mi_number", "number"),
+        registry: arshinText(record, "mit_number", "mi_mitnumber"),
+        title: arshinText(record, "mit_title", "mi_title", "mi_name", "mi_mititle"),
+        designation: arshinText(record, "mit_notation", "mi_notation"),
+        modification: arshinText(record, "mi_modification", "mit_modification"),
+        manufactureYear: arshinText(record, "mi_year", "year_of_manufacture", "manufacture_year", "year"),
+        verificationDate: normalizeArshinDate(record.verification_date),
+        validDate: normalizeArshinDate(record.valid_date),
+        certificateNumber: arshinText(record, "result_docnum", "doc_num"),
+        organization: arshinText(record, "org_title"),
+        signCipher: arshinText(record, "sign_cipher", "verification_sign", "sign_code"),
+        owner: arshinText(record, "mi_owner_type", "owner_type", "owner"),
+        verificationType: arshinText(record, "verification_type", "type_verification", "vri_type"),
+        documentName: arshinText(record, "doc_name", "document_name", "verification_document"),
+        passportMark: arshinText(record, "mark_passport", "passport_mark", "mark_in_passport"),
+        instrumentMark: arshinText(record, "mark_mi", "mark_instrument", "mark_on_mi"),
+        verificationStandards: arshinText(record, "verification_standards", "standards", "etalon_means"),
+        verificationInstruments: arshinText(record, "verification_instruments", "means_for_verification", "used_means"),
+        additionalInfo: arshinText(record, "additional_info", "additional_data", "extra_info"),
+        applicability: typeof record.applicability === "boolean" || typeof record.applicability === "string"
+          ? record.applicability
+          : null,
+        url: `https://fgis.gost.ru/fundmetrology/cm/results/${encodeURIComponent(String(record.vri_id))}`,
+      }))
+      .sort((a, b) => b.verificationDate.localeCompare(a.verificationDate));
+
+    return { success: true as const, items };
+  } catch (error) {
+    console.error("Arshin serial search failed:", error);
+    return {
+      success: false as const,
+      items: [],
+      error: error instanceof Error ? error.message : "�� 㤠���� �믮����� ���� �� ���� <�����>",
     };
   }
 }
@@ -165,11 +309,11 @@ export async function getGrsiDetail(slug: string) {
         const val = $(tds[1]).text().trim();
         
         if (label && val) {
-          if (label === "Наименование характеристики" && val === "Значение") {
+          if (label === "������������ �ࠪ���⨪�" && val === "���祭��") {
             currentSection = "technical";
             return;
           }
-          if (label === "Наименование" && val === "Количество") {
+          if (label === "������������" && val === "������⢮") {
             currentSection = "package";
             return;
           }
@@ -194,12 +338,12 @@ export async function getGrsiDetail(slug: string) {
         // Dedup and normalize
         if (!docs.some(d => d.url === href)) {
           let docTitle = text;
-          if (docTitle === "скачать") {
+          if (docTitle === "᪠���") {
             // Traverse up to find some label, or fallback
-            docTitle = $(el).parent().text().replace("скачать", "").trim() || "Документ";
+            docTitle = $(el).parent().text().replace("᪠���", "").trim() || "���㬥��";
           }
           docs.push({
-            title: docTitle || "Описание типа / Методика",
+            title: docTitle || "���ᠭ�� ⨯� / ��⮤���",
             url: href
           });
         }
@@ -233,7 +377,7 @@ export async function getGrsiDetail(slug: string) {
     console.error("getGrsiDetail server action error:", err);
     return {
       success: false,
-      error: err.message || "Ошибка получения детальных характеристик СИ"
+      error: err.message || "�訡�� ����祭�� ��⠫��� �ࠪ���⨪ ��"
     };
   }
 }

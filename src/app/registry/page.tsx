@@ -13,11 +13,17 @@ import {
   ChevronRight,
   BookOpen,
   Info,
-  X
+  X,
+  Check,
+  ArrowUpDown,
+  ArrowUp,
+  ArrowDown
 } from "lucide-react";
-import { searchGrsi, GrsiSearchParams } from "@/app/actions/grsi";
+import { searchGrsi, searchArshinBySerial, GrsiSearchParams, ArshinVerificationRecord } from "@/app/actions/grsi";
 import { useModal } from "@/context/ModalContext";
 import styles from "./grsi.module.css";
+
+type ArshinSortKey = "organization" | "registry" | "title" | "designation" | "modification" | "serial" | "verificationDate" | "validDate" | "certificateNumber" | "applicability";
 
 function RegistrySearchContent() {
   const searchParams = useSearchParams();
@@ -30,10 +36,11 @@ function RegistrySearchContent() {
   const [fGosnum, setFGosnum] = useState(searchParams.get("f_gosnum") || "");
   const [fVendor, setFVendor] = useState(searchParams.get("f_vendor") || "");
   const [fCategName, setFCategName] = useState(searchParams.get("f_categ_name") || "");
+  const [fSerial, setFSerial] = useState(searchParams.get("serial") || "");
   
   const [page, setPage] = useState(Number(searchParams.get("page")) || 1);
   const [showAdvanced, setShowAdvanced] = useState(
-    !!(searchParams.get("f_name") || searchParams.get("f_gosnum") || searchParams.get("f_vendor") || searchParams.get("f_categ_name"))
+    !!(searchParams.get("f_name") || searchParams.get("f_gosnum") || searchParams.get("f_vendor") || searchParams.get("f_categ_name") || searchParams.get("serial"))
   );
 
   // Selected years state for multi-select
@@ -43,6 +50,11 @@ function RegistrySearchContent() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [results, setResults] = useState<any[]>([]);
+  const [arshinResults, setArshinResults] = useState<ArshinVerificationRecord[]>([]);
+  const [searchMode, setSearchMode] = useState<"grsi" | "arshin">(searchParams.get("serial") ? "arshin" : "grsi");
+  const [arshinSortKey, setArshinSortKey] = useState<ArshinSortKey>("verificationDate");
+  const [arshinSortDirection, setArshinSortDirection] = useState<"asc" | "desc">("desc");
+  const [expandedRecordId, setExpandedRecordId] = useState<string | null>(null);
   const [totalPages, setTotalPages] = useState(1);
   const [hasSearched, setHasSearched] = useState(true);
 
@@ -52,6 +64,20 @@ function RegistrySearchContent() {
     const urlYears = searchParams.get("years");
     const activeYears = urlYears ? urlYears.split(",") : [];
     setSelectedYears(activeYears);
+
+    const serial = searchParams.get("serial") || "";
+    if (serial) {
+      setSearchMode("arshin");
+      setShowAdvanced(true);
+      setFSerial(serial);
+      setFGosnum(searchParams.get("f_gosnum") || "");
+      setSelectedYears([]);
+      performArshinSearch(serial, searchParams.get("f_gosnum") || undefined);
+      return;
+    }
+    setSearchMode("grsi");
+    setArshinResults([]);
+    setFSerial("");
 
     const hasQuery = searchParams.get("q") || 
                      searchParams.get("f_name") || 
@@ -84,11 +110,11 @@ function RegistrySearchContent() {
       }
 
       // Add year boundaries if any are selected
-      if (activeYears.length > 0 && !activeYears.includes("Все")) {
+      if (activeYears.length > 0 && !activeYears.includes("��")) {
         let minYear = 2050;
         let maxYear = 1900;
         activeYears.forEach(y => {
-            if (y === "до 2010") {
+            if (y === "�� 2010") {
                 minYear = Math.min(minYear, 1939);
                 maxYear = Math.max(maxYear, 2009);
             } else {
@@ -109,11 +135,11 @@ function RegistrySearchContent() {
       let minYear = 1939;
       let maxYear = new Date().getFullYear();
       
-      if (activeYears.length > 0 && !activeYears.includes("Все")) {
+      if (activeYears.length > 0 && !activeYears.includes("��")) {
         minYear = 2050;
         maxYear = 1900;
         activeYears.forEach(y => {
-            if (y === "до 2010") {
+            if (y === "�� 2010") {
                 minYear = Math.min(minYear, 1939);
                 maxYear = Math.max(maxYear, 2009);
             } else {
@@ -146,19 +172,54 @@ function RegistrySearchContent() {
       setResults(res.items || []);
       setTotalPages(res.totalPages || 1);
     } else {
-      setError(res.error || "Произошла ошибка при поиске в реестре.");
+      setError(res.error || "�ந��諠 �訡�� �� ���᪥ � ॥���.");
     }
   };
 
+  const performArshinSearch = async (serial: string, registry?: string) => {
+    setLoading(true);
+    setError(null);
+    setHasSearched(true);
+    setResults([]);
+    setTotalPages(1);
+    setExpandedRecordId(null);
+
+    const res = await searchArshinBySerial(serial, registry);
+    setLoading(false);
+
+    if (res.success) {
+      setArshinResults(res.items);
+    } else {
+      setArshinResults([]);
+      setError(res.error || "�� 㤠���� �믮����� ���� �� ���� <�����>");
+    }
+  };
+
+  const handleArshinSort = (key: ArshinSortKey) => {
+    if (key === arshinSortKey) {
+      setArshinSortDirection((direction) => direction === "asc" ? "desc" : "asc");
+      return;
+    }
+    setArshinSortKey(key);
+    setArshinSortDirection(key === "verificationDate" ? "desc" : "asc");
+  };
+
+  const sortedArshinResults = [...arshinResults].sort((a, b) => {
+    const left = String(a[arshinSortKey] ?? "");
+    const right = String(b[arshinSortKey] ?? "");
+    const comparison = left.localeCompare(right, "ru", { numeric: true, sensitivity: "base" });
+    return arshinSortDirection === "asc" ? comparison : -comparison;
+  });
+
   const handleYearToggle = (year: string) => {
     let newYears: string[];
-    if (year === "Все") {
+    if (year === "��") {
       newYears = [];
     } else {
       if (selectedYears.includes(year)) {
-        newYears = selectedYears.filter(y => y !== year && y !== "Все");
+        newYears = selectedYears.filter(y => y !== year && y !== "��");
       } else {
-        newYears = [...selectedYears.filter(y => y !== "Все"), year];
+        newYears = [...selectedYears.filter(y => y !== "��"), year];
       }
     }
     
@@ -182,7 +243,10 @@ function RegistrySearchContent() {
     
     // Build query params
     const params = new URLSearchParams();
-    if (showAdvanced) {
+    if (showAdvanced && fSerial.trim()) {
+      params.set("serial", fSerial.trim());
+      if (fGosnum.trim()) params.set("f_gosnum", fGosnum.trim());
+    } else if (showAdvanced) {
       if (fName.trim()) params.set("f_name", fName.trim());
       if (fGosnum.trim()) params.set("f_gosnum", fGosnum.trim());
       if (fVendor.trim()) params.set("f_vendor", fVendor.trim());
@@ -191,7 +255,7 @@ function RegistrySearchContent() {
       if (q.trim()) params.set("q", q.trim());
     }
     
-    if (selectedYears.length > 0) {
+    if (!(showAdvanced && fSerial.trim()) && selectedYears.length > 0) {
       params.set("years", selectedYears.join(","));
       const yearsNum = selectedYears.map(Number);
       params.set("f_year_from", Math.min(...yearsNum).toString());
@@ -222,6 +286,7 @@ function RegistrySearchContent() {
     setFGosnum("");
     setFVendor("");
     setFCategName("");
+    setFSerial("");
     setSelectedYears([]);
     router.push("/registry");
   };
@@ -310,19 +375,48 @@ function RegistrySearchContent() {
     return buttons;
   };
 
+  const renderArshinHeader = (key: ArshinSortKey, label: string) => {
+    const SortIcon = arshinSortKey !== key ? ArrowUpDown : arshinSortDirection === "asc" ? ArrowUp : ArrowDown;
+    return (
+      <th key={key} aria-sort={arshinSortKey === key ? (arshinSortDirection === "asc" ? "ascending" : "descending") : "none"}>
+        <button type="button" className={styles.arshinSortButton} onClick={() => handleArshinSort(key)}>
+          {label}<SortIcon size={14} aria-hidden="true" />
+        </button>
+      </th>
+    );
+  };
+
+  const renderArshinDetailSection = (title: string, fields: Array<[string, string]>) => {
+    const visibleFields = fields.filter(([, value]) => value.trim());
+    if (!visibleFields.length) return null;
+    return (
+      <section className={styles.arshinDetailSection}>
+        <h4>{title}</h4>
+        <dl className={styles.arshinDetailList}>
+          {visibleFields.map(([label, value]) => (
+            <div className={styles.arshinDetailItem} key={label}>
+              <dt>{label}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+    );
+  };
+
   return (
-    <div className={styles.page}>
+    <div className={`${styles.page} ${searchMode === "arshin" ? styles.pageWide : ""}`}>
       <div className={styles.container}>
         {/* Breadcrumbs */}
         <div className={styles.breadcrumbs}>
-          <a href="/">Главная</a> / <span>Госреестр СИ</span>
+          <a href="/">�������</a> / <span>���॥��� ��</span>
         </div>
 
         {/* Title */}
-        <h1 className={styles.title}>Реестр средств измерений. Госреестр СИ</h1>
+        <h1 className={styles.title}>������ �।�� ����७��. ���॥��� ��</h1>
         <p className={styles.subtitle}>
-          Официальный онлайн-справочник утвержденных типов средств измерений (ФГИС «АРШИН»). 
-          Найдите прибор, скачайте официальные описания типов и методики поверки, а также оформите поверку за 1 клик.
+          ��樠��� ������-�ࠢ�筨� �⢥ত����� ⨯�� �।�� ����७�� (���� <�����>). 
+          ������ �ਡ��, ᪠砩� ��樠��� ���ᠭ�� ⨯�� � ��⮤��� ����ન, � ⠪�� ��ନ� ������ �� 1 ����.
         </p>
 
         {/* Search Box */}
@@ -336,7 +430,7 @@ function RegistrySearchContent() {
                     type="text"
                     value={q}
                     onChange={(e) => setQ(e.target.value)}
-                    placeholder="Введите название прибора, тип или номер ГРСИ (например, МЕГЕОН или 85208-22)..."
+                    placeholder="������ �������� �ਡ��, ⨯ ��� ����� ���� (���ਬ��, ������ ��� 85208-22)..."
                     className={styles.searchInput}
                   />
                   {q && (
@@ -346,56 +440,66 @@ function RegistrySearchContent() {
                   )}
                 </div>
                 <button type="submit" className={styles.btnSearch}>
-                  Найти
+                  ����
                 </button>
               </div>
             ) : (
               <div className={styles.advancedSearchBlock}>
                 <div className={styles.advancedGrid}>
                   <div className={styles.formGroup}>
-                    <label>Наименование прибора</label>
+                    <label>������������ �ਡ��</label>
                     <input 
                       type="text" 
                       value={fName} 
                       onChange={(e) => setFName(e.target.value)} 
-                      placeholder="Например, Измерители уровня звука"
+                      placeholder="���ਬ��, �����⥫� �஢�� ��㪠"
                     />
                   </div>
                   <div className={styles.formGroup}>
-                    <label>Номер в госреестре (ГРСИ)</label>
+                    <label>����� � ���॥��� (����)</label>
                     <input 
                       type="text" 
                       value={fGosnum} 
                       onChange={(e) => setFGosnum(e.target.value)} 
-                      placeholder="Например, 85208-22"
+                      placeholder="���ਬ��, 85208-22"
                     />
                   </div>
                   <div className={styles.formGroup}>
-                    <label>Изготовитель</label>
+                    <label>����⮢�⥫�</label>
                     <input 
                       type="text" 
                       value={fVendor} 
                       onChange={(e) => setFVendor(e.target.value)} 
-                      placeholder="Например, SHENZHEN JUMAOYUAN"
+                      placeholder="���ਬ��, SHENZHEN JUMAOYUAN"
                     />
                   </div>
                   <div className={styles.formGroup}>
-                    <label>Обозначение типа СИ</label>
+                    <label>������祭�� ⨯� ��</label>
                     <input 
                       type="text" 
                       value={fCategName} 
                       onChange={(e) => setFCategName(e.target.value)} 
-                      placeholder="Например, МЕГЕОН 921"
+                      placeholder="���ਬ��, ������ 921"
                     />
+                  </div>
+                  <div className={styles.formGroup}>
+                    <label>�����᪮� ����� �ਡ��</label>
+                    <input
+                      type="text"
+                      value={fSerial}
+                      onChange={(e) => setFSerial(e.target.value)}
+                      placeholder="���ਬ��, 123456"
+                    />
+                    <span className={styles.fieldHint}>���� ����ᥩ � ����ઠ� � ���� <�����>. ����� ���� ��� ����� 㪠���� ��� ��筥���.</span>
                   </div>
                 </div>
                 
                 <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 20, gap: 12 }}>
                   <button type="button" className={styles.btnToggleAdvanced} onClick={handleClear} style={{ color: 'var(--text-muted)' }}>
-                    Очистить
+                    ������
                   </button>
                   <button type="submit" className={styles.btnSearch} style={{ height: 44 }}>
-                    Искать по параметрам
+                    �᪠�� �� ��ࠬ��ࠬ
                   </button>
                 </div>
               </div>
@@ -414,23 +518,24 @@ function RegistrySearchContent() {
                     setFGosnum("");
                     setFVendor("");
                     setFCategName("");
+                    setFSerial("");
                   }
                 }}
               >
                 {showAdvanced ? (
-                  <><ChevronUp size={16} /> Простой поиск по строке</>
+                  <><ChevronUp size={16} /> ���⮩ ���� �� ��ப�</>
                 ) : (
-                  <><ChevronDown size={16} /> Расширенный поиск по полям Госреестра</>
+                  <><ChevronDown size={16} /> ����७�� ���� �� ���� ���॥���</>
                 )}
               </button>
             </div>
           </form>
 
-          <div className={styles.yearsFilterRow}>
-            <span className={styles.filterLabel}>Дата поверки:</span>
+          {searchMode === "grsi" && <div className={styles.yearsFilterRow}>
+            <span className={styles.filterLabel}>��� ॣ����樨 ⨯�:</span>
             <div className={styles.yearsList}>
-              {["Все", "2026", "2025", "2024", "2023", "2022", "2021", "2020", "2019", "2018", "2017", "2016", "2015", "2014", "2013", "2012", "2011", "2010", "до 2010"].map(year => {
-                const isActive = year === "Все" ? selectedYears.length === 0 : selectedYears.includes(year);
+              {["��", "2026", "2025", "2024", "2023", "2022", "2021", "2020", "2019", "2018", "2017", "2016", "2015", "2014", "2013", "2012", "2011", "2010", "�� 2010"].map(year => {
+                const isActive = year === "��" ? selectedYears.length === 0 : selectedYears.includes(year);
                 return (
                   <button
                     key={year}
@@ -443,7 +548,7 @@ function RegistrySearchContent() {
                 );
               })}
             </div>
-          </div>
+          </div>}
         </div>
 
         {/* Results Heading Anchor */}
@@ -452,7 +557,7 @@ function RegistrySearchContent() {
         {/* Results Block */}
         <div className={styles.resultsWrapper}>
             <h2 className={styles.resultsHeading}>
-              {loading ? "Загрузка приборов..." : `Последние добавленные приборы (${results.length} на странице)`}
+              {loading ? "����㧪� �ਡ�஢..." : searchMode === "arshin" ? `����� � ����ઠ� �� �����᪮�� ������ (${arshinResults.length})` : `��᫥���� ���������� �ਡ��� (${results.length} �� ��࠭��)`}
             </h2>
 
             {loading && (
@@ -466,20 +571,125 @@ function RegistrySearchContent() {
             {error && !loading && (
               <div className={styles.noResults} style={{ borderColor: 'red' }}>
                 <Info size={32} style={{ color: 'red', marginBottom: 12 }} />
-                <h3>Временные неполадки</h3>
+                <h3>�६���� ���������</h3>
                 <p>{error}</p>
               </div>
             )}
 
-            {!loading && !error && results.length === 0 && (
+            {!loading && !error && searchMode === "arshin" && arshinResults.length === 0 && (
               <div className={styles.noResults}>
                 <Info size={32} style={{ color: 'var(--text-muted)', marginBottom: 12 }} />
-                <h3>Приборы не найдены</h3>
-                <p>По вашему запросу в Государственном реестре СИ ничего не найдено. Проверьте правильность написания номера или типа прибора.</p>
+                <h3>����� �� �������</h3>
+                <p>�஢���� �����᪮� �����. �᫨ ����ᥩ ���, ���஡�� ���� ����� ���� ��� ��筨�� ��� �� ��ᯮ��� �ਡ��.</p>
               </div>
             )}
 
-            {!loading && !error && results.length > 0 && (() => {
+            {!loading && !error && searchMode === "arshin" && arshinResults.length > 0 && (
+              <div className={styles.arshinTableWrap}>
+                <table className={styles.arshinTable}>
+                  <thead>
+                    <tr>
+                      {renderArshinHeader("organization", "�࣠������-�����⥫�")}
+                      {renderArshinHeader("registry", "�������樮��� ����� ⨯� ��")}
+                      {renderArshinHeader("title", "������������ ⨯� ��")}
+                      {renderArshinHeader("designation", "������祭�� ⨯� ��")}
+                      {renderArshinHeader("modification", "����䨪��� ��")}
+                      {renderArshinHeader("serial", "�����᪮� �����")}
+                      {renderArshinHeader("verificationDate", "��� ����ન")}
+                      {renderArshinHeader("validDate", "����⢨⥫쭠 ��")}
+                      {renderArshinHeader("certificateNumber", "����� ᢨ��⥫��⢠ / ����饭��")}
+                      {renderArshinHeader("applicability", "�ਣ�������")}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {sortedArshinResults.map((item) => {
+                      const suitable = item.applicability === true || item.applicability === "true";
+                      const unsuitable = item.applicability === false || item.applicability === "false";
+                      const displayDate = (value: string) => value ? value.split("-").reverse().join(".") : "-";
+                      const expanded = expandedRecordId === item.id;
+                      return (
+                        <React.Fragment key={item.id}>
+                          <tr>
+                            <td>{item.organization || "-"}</td>
+                            <td>{item.registry || "-"}</td>
+                            <td>{item.title || "-"}</td>
+                            <td>{item.designation || "-"}</td>
+                            <td>{item.modification || "-"}</td>
+                            <td>
+                              {item.serial || "-"}
+                              <button
+                                type="button"
+                                className={styles.arshinDetailsToggle}
+                                aria-expanded={expanded}
+                                aria-controls={`arshin-details-${item.id}`}
+                                onClick={() => setExpandedRecordId(expanded ? null : item.id)}
+                              >
+                                {expanded ? "������ ᢥ�����" : "����窠 ��"}
+                              </button>
+                            </td>
+                            <td>{displayDate(item.verificationDate)}</td>
+                            <td>{displayDate(item.validDate)}</td>
+                            <td><a className={styles.arshinRecordLink} href={item.url} target="_blank" rel="noopener noreferrer">{item.certificateNumber || "������ ������"}</a></td>
+                            <td>
+                              {suitable ? <span className={styles.arshinApplicable}><Check size={16} aria-hidden="true" /><span>�ਣ����</span></span>
+                                : unsuitable ? <span className={styles.arshinUnsuitable}><X size={16} aria-hidden="true" /><span>���ਣ����</span></span>
+                                : "-"}
+                            </td>
+                          </tr>
+                          {expanded && (
+                            <tr className={styles.arshinDetailsRow}>
+                              <td colSpan={10}>
+                                <div id={`arshin-details-${item.id}`} className={styles.arshinDetailsPanel}>
+                                  {renderArshinDetailSection("�������� � १����� ����ન ��", [
+                                    ["�������樮��� ����� ⨯� ��", item.registry],
+                                    ["������祭�� ⨯� ��", item.designation],
+                                    ["������������ ⨯� ��", item.title],
+                                    ["�����᪮� ����� ��", item.serial],
+                                    ["��� ���᪠ ��", item.manufactureYear],
+                                    ["����䨪��� ��", item.modification],
+                                  ])}
+                                  {renderArshinDetailSection("�������� � ����થ", [
+                                    ["������������ �࣠����樨-�����⥫�", item.organization],
+                                    ["�᫮��� ��� ����� ����ન", item.signCipher],
+                                    ["�������� ��", item.owner],
+                                    ["��� ����ન", item.verificationType],
+                                    ["��� ����ન ��", displayDate(item.verificationDate)],
+                                    ["����ઠ ����⢨⥫쭠 ��", displayDate(item.validDate)],
+                                    ["���㬥��, �� �᭮����� ���ண� �믮����� ����ઠ", item.documentName],
+                                    ["�� �ਣ����", suitable ? "��" : unsuitable ? "���" : ""],
+                                    ["����� ᢨ��⥫��⢠ / ����饭��", item.certificateNumber],
+                                    ["���� ����ન � ��ᯮ��", item.passportMark],
+                                    ["���� ����ન �� ��", item.instrumentMark],
+                                  ])}
+                                  {renderArshinDetailSection("�।�⢠ ����ન", [
+                                    ["�।�⢠ ����७��, �ਬ��塞� � ����⢥ �⠫���", item.verificationStandards],
+                                    ["�।�⢠ ����७��, �ਬ��塞� �� ����થ", item.verificationInstruments],
+                                  ])}
+                                  {renderArshinDetailSection("�������⥫�� ᢥ�����", [
+                                    ["�������⥫쭠� ���ଠ��", item.additionalInfo],
+                                  ])}
+                                  <a className={styles.arshinRecordLink} href={item.url} target="_blank" rel="noopener noreferrer">������ ������ � ���� <�����></a>
+                                </div>
+                              </td>
+                            </tr>
+                          )}
+                        </React.Fragment>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {!loading && !error && searchMode === "grsi" && results.length === 0 && (
+              <div className={styles.noResults}>
+                <Info size={32} style={{ color: 'var(--text-muted)', marginBottom: 12 }} />
+                <h3>�ਡ��� �� �������</h3>
+                <p>�� ��襬� ������ � ���㤠��⢥���� ॥��� �� ��祣� �� �������. �஢���� �ࠢ��쭮��� ����ᠭ�� ����� ��� ⨯� �ਡ��.</p>
+              </div>
+            )}
+
+            {!loading && !error && searchMode === "grsi" && results.length > 0 && (() => {
               const displayedResults = selectedYears.length > 0
                 ? results.filter((item: any) => {
                     const cleanYear = item.year.replace(/[^\d]/g, "");
@@ -491,8 +701,8 @@ function RegistrySearchContent() {
                 return (
                   <div className={styles.noResults}>
                     <Info size={32} style={{ color: 'var(--text-muted)', marginBottom: 12 }} />
-                    <h3>Приборы не найдены для выбранных годов</h3>
-                    <p>Попробуйте выбрать другие года или сбросить фильтр.</p>
+                    <h3>�ਡ��� �� ������� ��� ��࠭��� �����</h3>
+                    <p>���஡�� ����� ��㣨� ���� ��� ����� 䨫���.</p>
                   </div>
                 );
               }
@@ -509,26 +719,26 @@ function RegistrySearchContent() {
                         <div className={styles.cardInfo}>
                           <div className={styles.cardHeader}>
                             <span className={styles.gosnumBadge}>{item.gosnum}</span>
-                            <span className={styles.yearText}>Год рег.: {item.year}</span>
+                            <span className={styles.yearText}>��� ॣ.: {item.year}</span>
                           </div>
                           <h3 className={styles.cardTitle}>{item.title}</h3>
-                          <div className={styles.cardVendor}>Изготовитель: {item.vendor}</div>
+                          <div className={styles.cardVendor}>����⮢�⥫�: {item.vendor}</div>
                           {item.validity && (
                             <div className={styles.cardValidity}>
-                              Срок действия: <span>{item.validity}</span>
+                              �ப ����⢨�: <span>{item.validity}</span>
                             </div>
                           )}
                         </div>
 
                         <div className={styles.cardActions}>
                           <a href={`/registry/${item.slug}`} className={styles.btnDetail}>
-                            Подробнее / Спецификация
+                            ���஡��� / ����䨪���
                           </a>
                           <button 
                             className={styles.btnPoverka}
-                            onClick={() => openModal("inquiry", `Поверка прибора: ${item.title} (ГРСИ № ${item.gosnum})`)}
+                            onClick={() => openModal("inquiry", `����ઠ �ਡ��: ${item.title} (���� � ${item.gosnum})`)}
                           >
-                            Заказать поверку
+                            �������� ������
                           </button>
                         </div>
                       </div>
@@ -555,7 +765,7 @@ export default function RegistryPage() {
     <Suspense fallback={
       <div className={styles.page}>
         <div className={styles.container}>
-          <p style={{ color: 'var(--text-muted)' }}>Загрузка страницы реестра...</p>
+          <p style={{ color: 'var(--text-muted)' }}>����㧪� ��࠭��� ॥���...</p>
         </div>
       </div>
     }>

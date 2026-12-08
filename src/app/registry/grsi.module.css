@@ -10,6 +10,10 @@
   padding: 0 20px;
 }
 
+.pageWide .container {
+  max-width: 1740px;
+}
+
 .breadcrumbs {
   font-size: 13px;
   color: var(--text-muted);
@@ -190,6 +194,12 @@
   border-color: var(--accent);
 }
 
+.fieldHint {
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
 /* RESULTS LIST styles */
 .resultsHeading {
   font-size: 18px;
@@ -244,6 +254,194 @@
   border: 1px solid var(--border);
   border-radius: 8px;
   transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.arshinTableWrap {
+  overflow-x: auto;
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.arshinTable {
+  width: 100%;
+  min-width: 1510px;
+  table-layout: fixed;
+  border-collapse: collapse;
+  color: var(--foreground);
+  font-size: 13px;
+  text-align: left;
+}
+
+.arshinTable th {
+  padding: 14px 12px;
+  background: var(--surface-hover);
+  border-bottom: 1px solid var(--border);
+  vertical-align: bottom;
+}
+
+.arshinTable th:nth-child(1),
+.arshinTable td:nth-child(1) { width: 230px; }
+.arshinTable th:nth-child(2),
+.arshinTable td:nth-child(2) { width: 145px; }
+.arshinTable th:nth-child(3),
+.arshinTable td:nth-child(3) { width: 190px; }
+.arshinTable th:nth-child(4),
+.arshinTable td:nth-child(4) { width: 135px; }
+.arshinTable th:nth-child(5),
+.arshinTable td:nth-child(5) { width: 135px; }
+.arshinTable th:nth-child(6),
+.arshinTable td:nth-child(6) { width: 110px; }
+.arshinTable th:nth-child(7),
+.arshinTable td:nth-child(7) { width: 110px; }
+.arshinTable th:nth-child(8),
+.arshinTable td:nth-child(8) { width: 120px; }
+.arshinTable th:nth-child(9),
+.arshinTable td:nth-child(9) { width: 220px; }
+.arshinTable th:nth-child(10),
+.arshinTable td:nth-child(10) { width: 110px; }
+
+.arshinTable td {
+  max-width: 220px;
+  padding: 14px 12px;
+  border-bottom: 1px solid var(--border);
+  line-height: 1.45;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.arshinTable tbody tr:nth-child(even) {
+  background: var(--surface-hover);
+}
+
+.arshinTable tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.arshinSortButton {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 7px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  font-weight: 650;
+  text-align: left;
+  cursor: pointer;
+}
+
+.arshinSortButton:hover {
+  color: var(--accent);
+}
+
+.arshinRecordLink {
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.arshinRecordLink:hover {
+  text-decoration: underline;
+}
+
+.arshinDetailsToggle {
+  display: block;
+  margin-top: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  text-align: left;
+  cursor: pointer;
+}
+
+.arshinDetailsToggle:hover {
+  text-decoration: underline;
+}
+
+.arshinDetailsRow,
+.arshinDetailsRow:nth-child(even) {
+  background: var(--background) !important;
+}
+
+.arshinDetailsRow > td {
+  max-width: none;
+  padding: 0 !important;
+}
+
+.arshinDetailsPanel {
+  padding: 22px;
+  background: var(--background);
+}
+
+.arshinDetailSection + .arshinDetailSection {
+  margin-top: 22px;
+}
+
+.arshinDetailSection h4 {
+  margin: 0 0 10px;
+  color: var(--foreground);
+  font-size: 18px;
+  font-weight: 650;
+}
+
+.arshinDetailList {
+  margin: 0;
+}
+
+.arshinDetailItem {
+  display: grid;
+  grid-template-columns: minmax(240px, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  padding: 11px 14px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.arshinDetailItem:nth-child(odd) {
+  background: var(--surface-hover);
+}
+
+.arshinDetailItem dt {
+  color: var(--text-muted);
+}
+
+.arshinDetailItem dd {
+  margin: 0;
+  color: var(--foreground);
+  overflow-wrap: anywhere;
+}
+
+.arshinApplicable,
+.arshinUnsuitable {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.arshinApplicable {
+  color: #15803d;
+}
+
+@media (max-width: 640px) {
+  .arshinDetailsPanel {
+    padding: 16px 12px;
+  }
+  .arshinDetailItem {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+}
+
+.arshinUnsuitable {
+  color: #b91c1c;
 }
 
 .registryCard:hover {
