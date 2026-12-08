@@ -224,7 +224,7 @@ function RegistrySearchContent() {
       return response.json();
     };
     const applyResults = (res: SearchResponse, preview = false) => {
-      setArshinResults(res.items.filter(item => (!serial.trim() || item.serial.trim() === serial.trim()) && (!registry?.trim() || item.registry.trim() === registry.trim())));
+      setArshinResults(res.items.filter(item => (!serial.trim() || item.serial.trim().toUpperCase() === serial.trim().toUpperCase()) && (!registry?.trim() || item.registry.trim() === registry.trim())));
       setTotalPages(preview ? 1 : res.totalPages || 1);
       setArshinTotal(preview ? null : res.total ?? null);
       setLoading(false);
@@ -253,7 +253,7 @@ function RegistrySearchContent() {
             if (!active()) return;
             if (!result.success) throw new Error(result.error);
             for (const item of result.items) {
-              if (item.serial.trim() === serial.trim() && (!registry?.trim() || item.registry.trim() === registry.trim())) collected.set(item.id, item);
+              if (item.serial.trim().toUpperCase() === serial.trim().toUpperCase() && (!registry?.trim() || item.registry.trim() === registry.trim())) collected.set(item.id, item);
             }
             total += result.total ?? result.items.length;
             if (collected.size) {
