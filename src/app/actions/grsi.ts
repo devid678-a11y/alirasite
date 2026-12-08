@@ -186,11 +186,11 @@ export async function searchGrsi(params: GrsiSearchParams) {
   }
 }
 
-export async function searchArshinBySerial(serial: string, registry?: string) {
+export async function searchArshinBySerial(serial: string, registry?: string, filters: { title?: string; organization?: string; designation?: string; page?: number } = {}) {
   const normalizedSerial = serial.trim();
   const normalizedRegistry = registry?.trim() ?? "";
 
-  if (!normalizedSerial || normalizedSerial.length > 100) {
+  if (normalizedSerial.length > 100) {
     return { success: false as const, items: [], error: "Укажите заводской номер прибора" };
   }
   if (normalizedRegistry && !/^\d{1,10}-\d{2,4}$/.test(normalizedRegistry)) {
@@ -198,10 +198,14 @@ export async function searchArshinBySerial(serial: string, registry?: string) {
   }
 
   const query = new URLSearchParams({
-    mi_number: normalizedSerial,
-    rows: "100",
+    rows: "25",
+    start: String((Math.max(1, filters.page || 1) - 1) * 25),
     sort: "verification_date desc",
   });
+  if (normalizedSerial) query.set("mi_number", normalizedSerial);
+  if (filters.title) query.set("mit_title", filters.title);
+  if (filters.organization) query.set("org_title", filters.organization);
+  if (filters.designation) query.set("mit_notation", filters.designation);
   if (normalizedRegistry) query.set("mit_number", normalizedRegistry);
 
   try {
@@ -220,7 +224,7 @@ export async function searchArshinBySerial(serial: string, registry?: string) {
       .filter((record: Record<string, unknown>) => {
         const recordSerial = String(record.mi_number ?? "").trim();
         const recordRegistry = String(record.mit_number ?? "").trim();
-        return recordSerial === normalizedSerial &&
+        return (!normalizedSerial || recordSerial === normalizedSerial) &&
           (!normalizedRegistry || recordRegistry === normalizedRegistry) &&
           /^[\w.-]+$/.test(String(record.vri_id ?? "")) &&
           Boolean(normalizeArshinDate(record.verification_date));
@@ -259,7 +263,7 @@ export async function searchArshinBySerial(serial: string, registry?: string) {
       }))
       .sort((a, b) => b.verificationDate.localeCompare(a.verificationDate));
 
-    return { success: true as const, items };
+    return { success: true as const, items, totalPages: Math.max(1, Math.ceil(Number(data.result?.count ?? data.result?.total ?? 0) / 25), records.length === 25 ? (filters.page || 1) + 1 : (filters.page || 1)) };
   } catch (error) {
     console.error("Arshin serial search failed:", error);
     return {

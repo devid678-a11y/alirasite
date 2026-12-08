@@ -51,7 +51,7 @@ function RegistrySearchContent() {
   const [error, setError] = useState<string | null>(null);
   const [results, setResults] = useState<any[]>([]);
   const [arshinResults, setArshinResults] = useState<ArshinVerificationRecord[]>([]);
-  const [searchMode, setSearchMode] = useState<"grsi" | "arshin">(searchParams.get("serial") ? "arshin" : "grsi");
+  const [searchMode, setSearchMode] = useState<"grsi" | "arshin">(searchParams.get("mode") === "grsi" ? "grsi" : "arshin");
   const [arshinSortKey, setArshinSortKey] = useState<ArshinSortKey>("verificationDate");
   const [arshinSortDirection, setArshinSortDirection] = useState<"asc" | "desc">("desc");
   const [expandedRecordId, setExpandedRecordId] = useState<string | null>(null);
@@ -66,13 +66,18 @@ function RegistrySearchContent() {
     setSelectedYears(activeYears);
 
     const serial = searchParams.get("serial") || "";
-    if (serial) {
+    if (searchParams.get("mode") !== "grsi") {
       setSearchMode("arshin");
       setShowAdvanced(true);
       setFSerial(serial);
       setFGosnum(searchParams.get("f_gosnum") || "");
       setSelectedYears([]);
-      performArshinSearch(serial, searchParams.get("f_gosnum") || undefined);
+      const currentPage = Number(searchParams.get("page")) || 1;
+      setPage(currentPage);
+      setFName(searchParams.get("f_name") || "");
+      setFVendor(searchParams.get("f_vendor") || "");
+      setFCategName(searchParams.get("f_categ_name") || "");
+      performArshinSearch(serial, searchParams.get("f_gosnum") || undefined, { title: searchParams.get("f_name") || "", organization: searchParams.get("f_vendor") || "", designation: searchParams.get("f_categ_name") || "", page: currentPage });
       return;
     }
     setSearchMode("grsi");
@@ -176,7 +181,7 @@ function RegistrySearchContent() {
     }
   };
 
-  const performArshinSearch = async (serial: string, registry?: string) => {
+  const performArshinSearch = async (serial: string, registry?: string, filters: { title?: string; organization?: string; designation?: string; page?: number } = {}) => {
     setLoading(true);
     setError(null);
     setHasSearched(true);
@@ -184,11 +189,12 @@ function RegistrySearchContent() {
     setTotalPages(1);
     setExpandedRecordId(null);
 
-    const res = await searchArshinBySerial(serial, registry);
+    const res = await searchArshinBySerial(serial, registry, filters);
     setLoading(false);
 
     if (res.success) {
       setArshinResults(res.items);
+      setTotalPages(res.totalPages || 1);
     } else {
       setArshinResults([]);
       setError(res.error || "Не удалось выполнить поиск во ФГИС «АРШИН»");
@@ -243,8 +249,11 @@ function RegistrySearchContent() {
     
     // Build query params
     const params = new URLSearchParams();
-    if (showAdvanced && fSerial.trim()) {
-      params.set("serial", fSerial.trim());
+    if (searchMode === "arshin") {
+      if (fName.trim()) params.set("f_name", fName.trim());
+      if (fVendor.trim()) params.set("f_vendor", fVendor.trim());
+      if (fCategName.trim()) params.set("f_categ_name", fCategName.trim());
+      if (fSerial.trim()) params.set("serial", fSerial.trim());
       if (fGosnum.trim()) params.set("f_gosnum", fGosnum.trim());
     } else if (showAdvanced) {
       if (fName.trim()) params.set("f_name", fName.trim());
@@ -262,6 +271,7 @@ function RegistrySearchContent() {
       params.set("f_year_to", Math.max(...yearsNum).toString());
     }
     
+    if (searchMode === "grsi") params.set("mode", "grsi");
     params.set("page", "1"); // Reset to page 1 on new search
     
     router.push(`/registry?${params.toString()}`);
@@ -288,7 +298,7 @@ function RegistrySearchContent() {
     setFCategName("");
     setFSerial("");
     setSelectedYears([]);
-    router.push("/registry");
+    router.push(searchMode === "grsi" ? "/registry?mode=grsi" : "/registry");
   };
 
   // Generate pagination buttons
@@ -413,16 +423,20 @@ function RegistrySearchContent() {
         </div>
 
         {/* Title */}
-        <h1 className={styles.title}>Реестр средств измерений. Госреестр СИ</h1>
+        <h1 className={styles.title}>{searchMode === "arshin" ? "Результаты поверок средств измерений" : "Реестр средств измерений. Госреестр СИ"}</h1>
         <p className={styles.subtitle}>
           Официальный онлайн-справочник утвержденных типов средств измерений (ФГИС «АРШИН»). 
           Найдите прибор, скачайте официальные описания типов и методики поверки, а также оформите поверку за 1 клик.
         </p>
 
+        <div className={styles.yearsList} style={{marginBottom: 20}}>
+          <button className={`${styles.yearBtn} ${searchMode === "arshin" ? styles.yearBtnActive : ""}`} onClick={() => router.push("/registry")}>Результаты поверок</button>
+          <button className={`${styles.yearBtn} ${searchMode === "grsi" ? styles.yearBtnActive : ""}`} onClick={() => router.push("/registry?mode=grsi")}>Госреестр типов СИ</button>
+        </div>
         {/* Search Box */}
         <div className={styles.searchBox}>
           <form onSubmit={handleSubmit}>
-            {!showAdvanced ? (
+            {searchMode === "grsi" && !showAdvanced ? (
               <div className={styles.primarySearchRow}>
                 <div className={styles.searchInputWrapper}>
                   <Search className={styles.searchIcon} size={20} />
@@ -465,12 +479,12 @@ function RegistrySearchContent() {
                     />
                   </div>
                   <div className={styles.formGroup}>
-                    <label>Изготовитель</label>
+                    <label>{searchMode === "arshin" ? "Организация-поверитель" : "Изготовитель"}</label>
                     <input 
                       type="text" 
                       value={fVendor} 
                       onChange={(e) => setFVendor(e.target.value)} 
-                      placeholder="Например, SHENZHEN JUMAOYUAN"
+                      placeholder={searchMode === "arshin" ? "ЦСМ" : "SHENZHEN JUMAOYUAN"}
                     />
                   </div>
                   <div className={styles.formGroup}>
@@ -505,7 +519,7 @@ function RegistrySearchContent() {
               </div>
             )}
 
-            <div className={styles.advancedToggleRow}>
+            {searchMode === "grsi" && <div className={styles.advancedToggleRow}>
               <button 
                 type="button" 
                 className={styles.btnToggleAdvanced} 
@@ -528,7 +542,7 @@ function RegistrySearchContent() {
                   <><ChevronDown size={16} /> Расширенный поиск по полям Госреестра</>
                 )}
               </button>
-            </div>
+            </div>}
           </form>
 
           {searchMode === "grsi" && <div className={styles.yearsFilterRow}>
@@ -557,7 +571,7 @@ function RegistrySearchContent() {
         {/* Results Block */}
         <div className={styles.resultsWrapper}>
             <h2 className={styles.resultsHeading}>
-              {loading ? "Загрузка приборов..." : searchMode === "arshin" ? `Записи о поверках по заводскому номеру (${arshinResults.length})` : `Последние добавленные приборы (${results.length} на странице)`}
+              {loading ? "Загрузка приборов..." : searchMode === "arshin" ? `Результаты поверок СИ (${arshinResults.length})` : `Последние добавленные приборы (${results.length} на странице)`}
             </h2>
 
             {loading && (
@@ -678,6 +692,7 @@ function RegistrySearchContent() {
                     })}
                   </tbody>
                 </table>
+                {totalPages > 1 && <div className={styles.pagination}>{renderPaginationButtons()}</div>}
               </div>
             )}
 
