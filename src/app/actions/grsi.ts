@@ -186,7 +186,7 @@ export async function searchGrsi(params: GrsiSearchParams) {
   }
 }
 
-export async function searchArshinBySerial(serial: string, registry?: string, filters: { title?: string; organization?: string; designation?: string; page?: number; pageSize?: number } = {}) {
+export async function searchArshinBySerial(serial: string, registry?: string, filters: { title?: string; organization?: string; designation?: string; page?: number; pageSize?: number; year?: string } = {}) {
   const normalizedSerial = serial.trim();
   const normalizedRegistry = registry?.trim() ?? "";
 
@@ -203,6 +203,7 @@ export async function searchArshinBySerial(serial: string, registry?: string, fi
     start: String((Math.max(1, filters.page || 1) - 1) * pageSize),
     sort: "verification_date desc",
   });
+  if (filters.year && /^\d{4}$/.test(filters.year)) query.set("verification_year", filters.year);
   if (normalizedSerial) query.set("mi_number", normalizedSerial);
   if (filters.title) query.set("mit_title", filters.title);
   if (filters.organization) query.set("org_title", filters.organization);

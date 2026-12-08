@@ -11,7 +11,10 @@
 }
 
 .pageWide .container {
-  max-width: 1740px;
+  width: min(1200px, calc(100% - 40px));
+  max-width: 100%;
+  padding: 0;
+  min-width: 0;
 }
 
 .breadcrumbs {
@@ -927,3 +930,6 @@
 .arshinDataRow { cursor: pointer; }
 .arshinDataRow:hover { background: var(--surface-hover); }
 .arshinDetailsToggle:focus-visible { outline: 2px solid var(--accent); }
+
+.pageWide .resultsWrapper, .arshinTableWrap { min-width: 0; max-width: 100%; }
+@media (max-width: 640px) { .pageWide .container { width: calc(100% - 24px); } .pageWide .advancedGrid { grid-template-columns: minmax(0, 1fr); } }

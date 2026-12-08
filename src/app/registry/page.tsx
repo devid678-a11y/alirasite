@@ -79,7 +79,7 @@ function RegistrySearchContent() {
       setFName(searchParams.get("f_name") || "");
       setFVendor(searchParams.get("f_vendor") || "");
       setFCategName(searchParams.get("f_categ_name") || "");
-      performArshinSearch(serial, searchParams.get("f_gosnum") || undefined, { title: searchParams.get("f_name") || "", organization: searchParams.get("f_vendor") || "", designation: searchParams.get("f_categ_name") || "", page: currentPage, pageSize });
+      performArshinSearch(serial, searchParams.get("f_gosnum") || undefined, { title: searchParams.get("f_name") || "", organization: searchParams.get("f_vendor") || "", designation: searchParams.get("f_categ_name") || "", page: currentPage, pageSize, year: searchParams.get("year") || "" });
       return;
     }
     setSearchMode("grsi");
@@ -183,7 +183,7 @@ function RegistrySearchContent() {
     }
   };
 
-  const performArshinSearch = async (serial: string, registry?: string, filters: { title?: string; organization?: string; designation?: string; page?: number; pageSize?: number } = {}) => {
+  const performArshinSearch = async (serial: string, registry?: string, filters: { title?: string; organization?: string; designation?: string; page?: number; pageSize?: number; year?: string } = {}) => {
     setLoading(true);
     setError(null);
     setHasSearched(true);
@@ -275,7 +275,7 @@ function RegistrySearchContent() {
     }
     
     if (searchMode === "grsi") params.set("mode", "grsi");
-    if (searchMode === "arshin") params.set("size", String(pageSize));
+    if (searchMode === "arshin") { params.set("size", String(pageSize)); const year = searchParams.get("year"); if (year) params.set("year", year); }
     params.set("page", "1"); // Reset to page 1 on new search
     
     router.push(`/registry?${params.toString()}`);
@@ -542,6 +542,14 @@ function RegistrySearchContent() {
             </div>}
           </form>
 
+          {searchMode === "arshin" && <div className={styles.yearsFilterRow}>
+            <span className={styles.filterLabel}>Год поверки:</span>
+            <div className={styles.yearsList}>
+              {["", ...Array.from({length: 17}, (_, i) => String(new Date().getFullYear() - i))].map(year => (
+                <button key={year} type="button" className={`${styles.yearBtn} ${(searchParams.get("year") || "") === year ? styles.yearBtnActive : ""}`} onClick={() => { const params = new URLSearchParams(searchParams.toString()); if (year) params.set("year", year); else params.delete("year"); params.set("page", "1"); router.push(`/registry?${params.toString()}`, {scroll: false}); }}>{year || "Все"}</button>
+              ))}
+            </div>
+          </div>}
           {searchMode === "grsi" && <div className={styles.yearsFilterRow}>
             <span className={styles.filterLabel}>Год регистрации типа:</span>
             <div className={styles.yearsList}>
