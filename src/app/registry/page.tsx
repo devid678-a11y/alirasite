@@ -232,6 +232,51 @@ function RegistrySearchContent() {
     const active = () => !controller.signal.aborted && id === requestId.current;
     let previewShown = false;
     try {
+      // A serial search needs the complete instrument history, not just the
+      // current-year preview. Fetch years individually to avoid proxy timeouts
+      // and publish each year's results as soon as it arrives.
+      if (serial.trim() && !filters.year && (filters.page || 1) === 1) {
+        setHistoryLoading(true);
+        const size = filters.pageSize || 20;
+        const collected = new Map<string, ArshinVerificationRecord>();
+        const failed: string[] = [];
+        let total = 0;
+        const currentYear = new Date().getFullYear();
+        for (let year = currentYear; year >= 2010; year--) {
+          if (!active()) return;
+          if (year !== currentYear) await new Promise(resolve => setTimeout(resolve, 1200));
+          if (!active()) return;
+          const annual = new URLSearchParams(params);
+          annual.set("year", String(year));
+          try {
+            const result = await fetchResults(annual);
+            if (!active()) return;
+            if (!result.success) throw new Error(result.error);
+            for (const item of result.items) {
+              if (item.serial.trim() === serial.trim() && (!registry?.trim() || item.registry.trim() === registry.trim())) collected.set(item.id, item);
+            }
+            total += result.total ?? result.items.length;
+            if (collected.size) {
+              applyResults({ success: true, items: [...collected.values()].sort((a, b) => b.verificationDate.localeCompare(a.verificationDate)).slice(0, size) }, true);
+              previewShown = true;
+            }
+          } catch {
+            if (!active()) return;
+            failed.push(String(year));
+          }
+        }
+        if (!active()) return;
+        const items = [...collected.values()].sort((a, b) => b.verificationDate.localeCompare(a.verificationDate)).slice(0, size);
+        if (failed.length) {
+          if (items.length) {
+            applyResults({ success: true, items }, true);
+            setHistoryWarning("История загружена не полностью. Не удалось получить записи за: " + failed.join(", ") + ". Повторите поиск позже.");
+          } else setError("Не удалось проверить все годы: " + failed.join(", ") + ". Повторите поиск позже.");
+        } else {
+          applyResults({ success: true, items, total, totalPages: Math.max(1, Math.ceil(total / size)) });
+        }
+        return;
+      }
       if (!filters.year && (filters.page || 1) === 1) {
         setHistoryLoading(true);
         const latest = new URLSearchParams(params);
@@ -640,7 +685,7 @@ function RegistrySearchContent() {
               {loading ? (historyLoading ? "Поиск поверок за все годы..." : "Загрузка приборов...") : searchMode === "arshin" ? `Результаты поверок СИ (${arshinResults.length})` : `Последние добавленные приборы (${results.length} на странице)`}
             </h2>
 
-            {historyLoading && !loading && <p role="status" style={{ margin: "8px 0 16px", color: "var(--text-muted)" }}>Показаны свежие поверки. История за остальные годы загружается…</p>}
+            {historyLoading && !loading && <p role="status" style={{ margin: "8px 0 16px", color: "var(--text-muted)" }}>История поверок загружается по годам. Найденные записи отображаются сразу…</p>}
             {historyWarning && <p role="status" style={{ margin: "8px 0 16px", color: "var(--text-muted)" }}>{historyWarning}</p>}
 
             {loading && (
