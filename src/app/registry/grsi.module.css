@@ -280,26 +280,26 @@
   vertical-align: bottom;
 }
 
-.arshinTable th:nth-child(1),
-.arshinTable td:nth-child(1) { width: 230px; }
 .arshinTable th:nth-child(2),
-.arshinTable td:nth-child(2) { width: 145px; }
+.arshinTable td:nth-child(2) { width: 230px; }
 .arshinTable th:nth-child(3),
-.arshinTable td:nth-child(3) { width: 190px; }
+.arshinTable td:nth-child(3) { width: 145px; }
 .arshinTable th:nth-child(4),
-.arshinTable td:nth-child(4) { width: 135px; }
+.arshinTable td:nth-child(4) { width: 190px; }
 .arshinTable th:nth-child(5),
 .arshinTable td:nth-child(5) { width: 135px; }
 .arshinTable th:nth-child(6),
-.arshinTable td:nth-child(6) { width: 110px; }
+.arshinTable td:nth-child(6) { width: 135px; }
 .arshinTable th:nth-child(7),
 .arshinTable td:nth-child(7) { width: 110px; }
 .arshinTable th:nth-child(8),
-.arshinTable td:nth-child(8) { width: 120px; }
+.arshinTable td:nth-child(8) { width: 110px; }
 .arshinTable th:nth-child(9),
-.arshinTable td:nth-child(9) { width: 220px; }
+.arshinTable td:nth-child(9) { width: 120px; }
 .arshinTable th:nth-child(10),
-.arshinTable td:nth-child(10) { width: 110px; }
+.arshinTable td:nth-child(10) { width: 220px; }
+.arshinTable th:nth-child(11),
+.arshinTable td:nth-child(11) { width: 110px; }
 
 .arshinTable td {
   max-width: 220px;
@@ -908,3 +908,22 @@
   color: white !important;
   opacity: 0.9;
 }
+
+.pageWide { padding-top: 24px; }
+.pageWide .breadcrumbs { margin-bottom: 16px; }
+.pageWide .subtitle { margin-bottom: 18px; }
+.pageWide .searchBox { padding: 16px; margin-bottom: 20px; }
+.pageWide .advancedGrid { margin: 0; padding: 0; border: 0; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+.pageWide .formGroup { min-width: 0; }
+.pageWide .formGroup input { min-width: 0; width: 100%; box-sizing: border-box; }
+.arshinToolbar, .arshinPageSettings { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.arshinToolbar { justify-content: space-between; margin-bottom: 12px; }
+.arshinToolbar .pagination { margin: 0; }
+.arshinPageSettings select { padding: 8px; border: 1px solid var(--border); border-radius: 5px; background: var(--background); color: var(--foreground); }
+.arshinTable { min-width: 1280px; table-layout: auto; }
+.arshinTable th, .arshinTable td { padding: 10px 8px; }
+.arshinTable .expandColumn { width: 36px; min-width: 36px; padding: 6px; }
+.arshinDetailsToggle { display: inline-flex; align-items: center; justify-content: center; margin: 0; width: 30px; height: 30px; border-radius: 5px; }
+.arshinDataRow { cursor: pointer; }
+.arshinDataRow:hover { background: var(--surface-hover); }
+.arshinDetailsToggle:focus-visible { outline: 2px solid var(--accent); }

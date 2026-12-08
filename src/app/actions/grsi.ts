@@ -186,7 +186,7 @@ export async function searchGrsi(params: GrsiSearchParams) {
   }
 }
 
-export async function searchArshinBySerial(serial: string, registry?: string, filters: { title?: string; organization?: string; designation?: string; page?: number } = {}) {
+export async function searchArshinBySerial(serial: string, registry?: string, filters: { title?: string; organization?: string; designation?: string; page?: number; pageSize?: number } = {}) {
   const normalizedSerial = serial.trim();
   const normalizedRegistry = registry?.trim() ?? "";
 
@@ -197,9 +197,10 @@ export async function searchArshinBySerial(serial: string, registry?: string, fi
     return { success: false as const, items: [], error: "Проверьте номер ГРСИ" };
   }
 
+  const pageSize = [20, 50, 100].includes(filters.pageSize || 0) ? filters.pageSize! : 20;
   const query = new URLSearchParams({
-    rows: "25",
-    start: String((Math.max(1, filters.page || 1) - 1) * 25),
+    rows: String(pageSize),
+    start: String((Math.max(1, filters.page || 1) - 1) * pageSize),
     sort: "verification_date desc",
   });
   if (normalizedSerial) query.set("mi_number", normalizedSerial);
@@ -263,7 +264,9 @@ export async function searchArshinBySerial(serial: string, registry?: string, fi
       }))
       .sort((a, b) => b.verificationDate.localeCompare(a.verificationDate));
 
-    return { success: true as const, items, totalPages: Math.max(1, Math.ceil(Number(data.result?.count ?? data.result?.total ?? 0) / 25), records.length === 25 ? (filters.page || 1) + 1 : (filters.page || 1)) };
+    const rawTotal = data.result?.count ?? data.result?.total;
+    const total = rawTotal != null && Number.isFinite(Number(rawTotal)) ? Number(rawTotal) : null;
+    return { success: true as const, items, total, totalPages: Math.max(1, total === null ? (filters.page || 1) + (records.length === pageSize ? 1 : 0) : Math.ceil(total / pageSize)) };
   } catch (error) {
     console.error("Arshin serial search failed:", error);
     return {

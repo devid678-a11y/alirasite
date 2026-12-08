@@ -56,6 +56,8 @@ function RegistrySearchContent() {
   const [arshinSortDirection, setArshinSortDirection] = useState<"asc" | "desc">("desc");
   const [expandedRecordId, setExpandedRecordId] = useState<string | null>(null);
   const [totalPages, setTotalPages] = useState(1);
+  const [arshinTotal, setArshinTotal] = useState<number | null>(null);
+  const pageSize = [20, 50, 100].includes(Number(searchParams.get("size"))) ? Number(searchParams.get("size")) : 20;
   const [hasSearched, setHasSearched] = useState(true);
 
   // Trigger search based on URL params on load or change
@@ -77,7 +79,7 @@ function RegistrySearchContent() {
       setFName(searchParams.get("f_name") || "");
       setFVendor(searchParams.get("f_vendor") || "");
       setFCategName(searchParams.get("f_categ_name") || "");
-      performArshinSearch(serial, searchParams.get("f_gosnum") || undefined, { title: searchParams.get("f_name") || "", organization: searchParams.get("f_vendor") || "", designation: searchParams.get("f_categ_name") || "", page: currentPage });
+      performArshinSearch(serial, searchParams.get("f_gosnum") || undefined, { title: searchParams.get("f_name") || "", organization: searchParams.get("f_vendor") || "", designation: searchParams.get("f_categ_name") || "", page: currentPage, pageSize });
       return;
     }
     setSearchMode("grsi");
@@ -181,7 +183,7 @@ function RegistrySearchContent() {
     }
   };
 
-  const performArshinSearch = async (serial: string, registry?: string, filters: { title?: string; organization?: string; designation?: string; page?: number } = {}) => {
+  const performArshinSearch = async (serial: string, registry?: string, filters: { title?: string; organization?: string; designation?: string; page?: number; pageSize?: number } = {}) => {
     setLoading(true);
     setError(null);
     setHasSearched(true);
@@ -195,6 +197,7 @@ function RegistrySearchContent() {
     if (res.success) {
       setArshinResults(res.items);
       setTotalPages(res.totalPages || 1);
+      setArshinTotal(res.total ?? null);
     } else {
       setArshinResults([]);
       setError(res.error || "Не удалось выполнить поиск во ФГИС «АРШИН»");
@@ -272,6 +275,7 @@ function RegistrySearchContent() {
     }
     
     if (searchMode === "grsi") params.set("mode", "grsi");
+    if (searchMode === "arshin") params.set("size", String(pageSize));
     params.set("page", "1"); // Reset to page 1 on new search
     
     router.push(`/registry?${params.toString()}`);
@@ -424,15 +428,8 @@ function RegistrySearchContent() {
 
         {/* Title */}
         <h1 className={styles.title}>{searchMode === "arshin" ? "Результаты поверок средств измерений" : "Реестр средств измерений. Госреестр СИ"}</h1>
-        <p className={styles.subtitle}>
-          Официальный онлайн-справочник утвержденных типов средств измерений (ФГИС «АРШИН»). 
-          Найдите прибор, скачайте официальные описания типов и методики поверки, а также оформите поверку за 1 клик.
-        </p>
+        <p className={styles.subtitle}>Поиск сведений о поверке приборов в ФГИС «АРШИН».</p>
 
-        <div className={styles.yearsList} style={{marginBottom: 20}}>
-          <button className={`${styles.yearBtn} ${searchMode === "arshin" ? styles.yearBtnActive : ""}`} onClick={() => router.push("/registry")}>Результаты поверок</button>
-          <button className={`${styles.yearBtn} ${searchMode === "grsi" ? styles.yearBtnActive : ""}`} onClick={() => router.push("/registry?mode=grsi")}>Госреестр типов СИ</button>
-        </div>
         {/* Search Box */}
         <div className={styles.searchBox}>
           <form onSubmit={handleSubmit}>
@@ -484,7 +481,7 @@ function RegistrySearchContent() {
                       type="text" 
                       value={fVendor} 
                       onChange={(e) => setFVendor(e.target.value)} 
-                      placeholder={searchMode === "arshin" ? "ЦСМ" : "SHENZHEN JUMAOYUAN"}
+                      placeholder={searchMode === "arshin" ? "Название организации" : "SHENZHEN JUMAOYUAN"}
                     />
                   </div>
                   <div className={styles.formGroup}>
@@ -504,7 +501,7 @@ function RegistrySearchContent() {
                       onChange={(e) => setFSerial(e.target.value)}
                       placeholder="Например, 123456"
                     />
-                    <span className={styles.fieldHint}>Поиск записей о поверках в ФГИС «АРШИН». Номер ГРСИ выше можно указать для уточнения.</span>
+
                   </div>
                 </div>
                 
@@ -599,10 +596,21 @@ function RegistrySearchContent() {
             )}
 
             {!loading && !error && searchMode === "arshin" && arshinResults.length > 0 && (
-              <div className={styles.arshinTableWrap}>
+              <div>
+                <div className={styles.arshinToolbar}>
+                  <div className={styles.arshinPageSettings}>
+                    <span>{(page - 1) * pageSize + 1}–{(page - 1) * pageSize + arshinResults.length}{arshinTotal !== null ? ` из ${arshinTotal.toLocaleString("ru-RU")}` : ""}</span>
+                    <select aria-label="Количество записей на странице" value={pageSize} onChange={(event) => { const params = new URLSearchParams(searchParams.toString()); params.set("size", event.target.value); params.set("page", "1"); router.push(`/registry?${params.toString()}`); }}>
+                      {[20, 50, 100].map(size => <option key={size} value={size}>{size}</option>)}
+                    </select><span>на страницу</span>
+                  </div>
+                  {totalPages > 1 && <div className={styles.pagination}>{renderPaginationButtons()}</div>}
+                </div>
+                <div className={styles.arshinTableWrap}>
                 <table className={styles.arshinTable}>
                   <thead>
                     <tr>
+                      <th className={styles.expandColumn} aria-label="Подробности" />
                       {renderArshinHeader("organization", "Организация-поверитель")}
                       {renderArshinHeader("registry", "Регистрационный номер типа СИ")}
                       {renderArshinHeader("title", "Наименование типа СИ")}
@@ -623,7 +631,19 @@ function RegistrySearchContent() {
                       const expanded = expandedRecordId === item.id;
                       return (
                         <React.Fragment key={item.id}>
-                          <tr>
+                          <tr className={styles.arshinDataRow} onClick={() => setExpandedRecordId(expanded ? null : item.id)}>
+                            <td className={styles.expandColumn} onClick={event => event.stopPropagation()}>
+                              <button
+                                type="button"
+                                className={styles.arshinDetailsToggle}
+                                aria-label={expanded ? "Скрыть подробности" : "Показать подробности"}
+                                aria-expanded={expanded}
+                                aria-controls={`arshin-details-${item.id}`}
+                                onClick={() => setExpandedRecordId(expanded ? null : item.id)}
+                              >
+                                {expanded ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+                              </button>
+                            </td>
                             <td>{item.organization || "—"}</td>
                             <td>{item.registry || "—"}</td>
                             <td>{item.title || "—"}</td>
@@ -631,19 +651,11 @@ function RegistrySearchContent() {
                             <td>{item.modification || "—"}</td>
                             <td>
                               {item.serial || "—"}
-                              <button
-                                type="button"
-                                className={styles.arshinDetailsToggle}
-                                aria-expanded={expanded}
-                                aria-controls={`arshin-details-${item.id}`}
-                                onClick={() => setExpandedRecordId(expanded ? null : item.id)}
-                              >
-                                {expanded ? "Скрыть сведения" : "Карточка СИ"}
-                              </button>
+
                             </td>
                             <td>{displayDate(item.verificationDate)}</td>
                             <td>{displayDate(item.validDate)}</td>
-                            <td><a className={styles.arshinRecordLink} href={item.url} target="_blank" rel="noopener noreferrer">{item.certificateNumber || "Открыть запись"}</a></td>
+                            <td><a className={styles.arshinRecordLink} href={item.url} onClick={event => event.stopPropagation()} target="_blank" rel="noopener noreferrer">{item.certificateNumber || "Открыть запись"}</a></td>
                             <td>
                               {suitable ? <span className={styles.arshinApplicable}><Check size={16} aria-hidden="true" /><span>Пригоден</span></span>
                                 : unsuitable ? <span className={styles.arshinUnsuitable}><X size={16} aria-hidden="true" /><span>Непригоден</span></span>
@@ -652,7 +664,7 @@ function RegistrySearchContent() {
                           </tr>
                           {expanded && (
                             <tr className={styles.arshinDetailsRow}>
-                              <td colSpan={10}>
+                              <td colSpan={11}>
                                 <div id={`arshin-details-${item.id}`} className={styles.arshinDetailsPanel}>
                                   {renderArshinDetailSection("Сведения о результатах поверки СИ", [
                                     ["Регистрационный номер типа СИ", item.registry],
@@ -692,7 +704,7 @@ function RegistrySearchContent() {
                     })}
                   </tbody>
                 </table>
-                {totalPages > 1 && <div className={styles.pagination}>{renderPaginationButtons()}</div>}
+                </div>
               </div>
             )}
 
