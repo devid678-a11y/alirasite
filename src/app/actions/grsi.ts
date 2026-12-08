@@ -216,10 +216,14 @@ export async function searchArshinBySerial(serial: string, registry?: string, fi
       params.set("year", year);
       params.set("start", String(offset));
       params.set("rows", String(rows));
-      const response = await fetch(`https://fgis.gost.ru/fundmetrology/eapi/vri?${params}`, {
-        signal: AbortSignal.timeout(15000),
-        next: { revalidate: 900 },
-      });
+      const url = `https://fgis.gost.ru/fundmetrology/eapi/vri?${params}`;
+      const options = { signal: AbortSignal.timeout(15000), next: { revalidate: 900 } };
+      let response = await fetch(url, options);
+      if (response.status === 429) {
+        const retryAfter = Number(response.headers.get("retry-after"));
+        await new Promise(resolve => setTimeout(resolve, Math.max(5000, Number.isFinite(retryAfter) ? retryAfter * 1000 : 0)));
+        response = await fetch(url, { ...options, signal: AbortSignal.timeout(15000) });
+      }
       if (!response.ok) throw new Error(`ФГИС «АРШИН» ответила с кодом ${response.status} (год ${year})`);
       const data = await response.json();
       if (!Array.isArray(data.result?.items)) throw new Error("Неожиданный ответ ФГИС «АРШИН»");
@@ -239,13 +243,11 @@ export async function searchArshinBySerial(serial: string, registry?: string, fi
       const currentYear = new Date().getFullYear();
       const years = Array.from({ length: currentYear - 2010 + 1 }, (_, i) => String(currentYear - i));
       const annual: Array<{ year: string; records: Record<string, unknown>[]; total: number }> = [];
-      for (let i = 0; i < years.length; i += 5) {
-        const batch = await Promise.all(years.slice(i, i + 5).map(async year => {
-          const result = await fetchYear(year, 0, pageSize);
-          if (result.total === null) throw new Error(`Аршин не вернул количество записей за ${year} год`);
-          return { year, records: result.records, total: result.total };
-        }));
-        annual.push(...batch);
+      for (const year of years) {
+        if (annual.length) await new Promise(resolve => setTimeout(resolve, 1200));
+        const result = await fetchYear(year, 0, pageSize);
+        if (result.total === null) throw new Error(`Аршин не вернул количество записей за ${year} год`);
+        annual.push({ year, records: result.records, total: result.total });
       }
       total = annual.reduce((sum, entry) => sum + entry.total, 0);
       records = [];
