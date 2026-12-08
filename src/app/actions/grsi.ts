@@ -56,7 +56,7 @@ function arshinText(record: Record<string, unknown>, ...keys: string[]) {
         const text = String(value).trim();
         if (text) return text;
       }
-      if (typeof value === "boolean") return value ? "��" : "���";
+      if (typeof value === "boolean") return value ? "Да" : "Нет";
       if (Array.isArray(value)) {
         const text = value.map((item) => {
           if (typeof item === "string" || typeof item === "number") return String(item).trim();
@@ -181,7 +181,7 @@ export async function searchGrsi(params: GrsiSearchParams) {
     console.error("searchGrsi server action error:", err);
     return {
       success: false,
-      error: err.message || "�訡�� ������祭�� � �ࠢ�筨�� ����"
+      error: err.message || "Ошибка подключения к справочнику ГРСИ"
     };
   }
 }
@@ -191,10 +191,10 @@ export async function searchArshinBySerial(serial: string, registry?: string) {
   const normalizedRegistry = registry?.trim() ?? "";
 
   if (!normalizedSerial || normalizedSerial.length > 100) {
-    return { success: false as const, items: [], error: "������ �����᪮� ����� �ਡ��" };
+    return { success: false as const, items: [], error: "Укажите заводской номер прибора" };
   }
   if (normalizedRegistry && !/^\d{1,10}-\d{2,4}$/.test(normalizedRegistry)) {
-    return { success: false as const, items: [], error: "�஢���� ����� ����" };
+    return { success: false as const, items: [], error: "Проверьте номер ГРСИ" };
   }
 
   const query = new URLSearchParams({
@@ -209,11 +209,11 @@ export async function searchArshinBySerial(serial: string, registry?: string) {
       signal: AbortSignal.timeout(10000),
       next: { revalidate: 900 },
     });
-    if (!response.ok) throw new Error(`���� <�����> �⢥⨫� � ����� ${response.status}`);
+    if (!response.ok) throw new Error(`ФГИС «АРШИН» ответила с кодом ${response.status}`);
 
     const data = await response.json();
     const records = data.result?.items;
-    if (!Array.isArray(records)) throw new Error("���������� �⢥� ���� <�����>");
+    if (!Array.isArray(records)) throw new Error("Неожиданный ответ ФГИС «АРШИН»");
 
     const seen = new Set<string>();
     const items: ArshinVerificationRecord[] = records
@@ -265,7 +265,7 @@ export async function searchArshinBySerial(serial: string, registry?: string) {
     return {
       success: false as const,
       items: [],
-      error: error instanceof Error ? error.message : "�� 㤠���� �믮����� ���� �� ���� <�����>",
+      error: error instanceof Error ? error.message : "Не удалось выполнить поиск во ФГИС «АРШИН»",
     };
   }
 }
@@ -309,11 +309,11 @@ export async function getGrsiDetail(slug: string) {
         const val = $(tds[1]).text().trim();
         
         if (label && val) {
-          if (label === "������������ �ࠪ���⨪�" && val === "���祭��") {
+          if (label === "Наименование характеристики" && val === "Значение") {
             currentSection = "technical";
             return;
           }
-          if (label === "������������" && val === "������⢮") {
+          if (label === "Наименование" && val === "Количество") {
             currentSection = "package";
             return;
           }
@@ -338,12 +338,12 @@ export async function getGrsiDetail(slug: string) {
         // Dedup and normalize
         if (!docs.some(d => d.url === href)) {
           let docTitle = text;
-          if (docTitle === "᪠���") {
+          if (docTitle === "скачать") {
             // Traverse up to find some label, or fallback
-            docTitle = $(el).parent().text().replace("᪠���", "").trim() || "���㬥��";
+            docTitle = $(el).parent().text().replace("скачать", "").trim() || "Документ";
           }
           docs.push({
-            title: docTitle || "���ᠭ�� ⨯� / ��⮤���",
+            title: docTitle || "Описание типа / Методика",
             url: href
           });
         }
@@ -377,7 +377,7 @@ export async function getGrsiDetail(slug: string) {
     console.error("getGrsiDetail server action error:", err);
     return {
       success: false,
-      error: err.message || "�訡�� ����祭�� ��⠫��� �ࠪ���⨪ ��"
+      error: err.message || "Ошибка получения детальных характеристик СИ"
     };
   }
 }
