@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, Suspense } from "react";
+import React, { useState, useEffect, useRef, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { 
   Search, 
@@ -47,6 +47,7 @@ function RegistrySearchContent() {
   const [selectedYears, setSelectedYears] = useState<string[]>([]);
 
   // Results state
+  const requestId = useRef(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [results, setResults] = useState<any[]>([]);
@@ -168,11 +169,13 @@ function RegistrySearchContent() {
   }, [searchParams]);
 
   const performSearch = async (searchArgs: GrsiSearchParams) => {
+    const id = ++requestId.current;
     setLoading(true);
     setError(null);
     setHasSearched(true);
     
     const res = await searchGrsi(searchArgs);
+    if (id !== requestId.current) return;
     setLoading(false);
     
     if (res.success) {
@@ -190,12 +193,15 @@ function RegistrySearchContent() {
     setResults([]);
     setTotalPages(1);
     setExpandedRecordId(null);
+    setArshinResults([]);
+    const id = ++requestId.current;
 
     const res = await searchArshinBySerial(serial, registry, filters);
+    if (id !== requestId.current) return;
     setLoading(false);
 
     if (res.success) {
-      setArshinResults(res.items);
+      setArshinResults(res.items.filter(item => (!serial.trim() || item.serial.trim() === serial.trim()) && (!registry?.trim() || item.registry.trim() === registry.trim())));
       setTotalPages(res.totalPages || 1);
       setArshinTotal(res.total ?? null);
     } else {
@@ -278,7 +284,8 @@ function RegistrySearchContent() {
     if (searchMode === "arshin") { params.set("size", String(pageSize)); const year = searchParams.get("year"); if (year) params.set("year", year); }
     params.set("page", "1"); // Reset to page 1 on new search
     
-    router.push(`/registry?${params.toString()}`);
+    if (searchMode === "arshin") { ++requestId.current; setLoading(true); setArshinResults([]); }
+    if (params.toString() === searchParams.toString() && searchMode === "arshin") { performArshinSearch(fSerial, fGosnum, { title: fName, organization: fVendor, designation: fCategName, page: 1, pageSize, year: params.get("year") || "" }); } else router.push(`/registry?${params.toString()}`);
   };
 
   const handlePageChange = (newPage: number) => {
