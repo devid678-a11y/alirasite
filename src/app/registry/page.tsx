@@ -707,7 +707,7 @@ function RegistrySearchContent() {
                                   {renderArshinDetailSection("Сведения о поверке", [
                                     ["Наименование организации-поверителя", item.organization],
                                     ["Условный шифр знака поверки", item.signCipher],
-                                    ["Владелец СИ", item.owner],
+                                    ["Владелец СИ", item.owner || "Не указан в доступных данных ФГИС «АРШИН»"],
                                     ["Тип поверки", item.verificationType],
                                     ["Дата поверки СИ", displayDate(item.verificationDate)],
                                     ["Поверка действительна до", displayDate(item.validDate)],
