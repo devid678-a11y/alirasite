@@ -211,15 +211,59 @@ export async function searchArshinBySerial(serial: string, registry?: string, fi
   if (normalizedRegistry) query.set("mit_number", normalizedRegistry);
 
   try {
-    const response = await fetch(`https://fgis.gost.ru/fundmetrology/eapi/vri?${query}`, {
-      signal: AbortSignal.timeout(10000),
-      next: { revalidate: 900 },
-    });
-    if (!response.ok) throw new Error(`ФГИС «АРШИН» ответила с кодом ${response.status}`);
+    const fetchYear = async (year: string, offset: number, rows: number) => {
+      const params = new URLSearchParams(query);
+      params.set("year", year);
+      params.set("start", String(offset));
+      params.set("rows", String(rows));
+      const response = await fetch(`https://fgis.gost.ru/fundmetrology/eapi/vri?${params}`, {
+        signal: AbortSignal.timeout(15000),
+        next: { revalidate: 900 },
+      });
+      if (!response.ok) throw new Error(`ФГИС «АРШИН» ответила с кодом ${response.status} (год ${year})`);
+      const data = await response.json();
+      if (!Array.isArray(data.result?.items)) throw new Error("Неожиданный ответ ФГИС «АРШИН»");
+      const rawTotal = data.result.count ?? data.result.total;
+      const total = rawTotal != null && Number.isFinite(Number(rawTotal)) ? Number(rawTotal) : null;
+      return { records: data.result.items as Record<string, unknown>[], total };
+    };
 
-    const data = await response.json();
-    const records = data.result?.items;
-    if (!Array.isArray(records)) throw new Error("Неожиданный ответ ФГИС «АРШИН»");
+    const page = Math.max(1, filters.page || 1);
+    let records: Record<string, unknown>[];
+    let total: number | null;
+    if (filters.year && /^\d{4}$/.test(filters.year)) {
+      ({ records, total } = await fetchYear(filters.year, (page - 1) * pageSize, pageSize));
+    } else {
+      // Arshin defaults to one year when year is omitted. Query each available
+      // year explicitly, then paginate the combined, newest-first history.
+      const currentYear = new Date().getFullYear();
+      const years = Array.from({ length: currentYear - 2010 + 1 }, (_, i) => String(currentYear - i));
+      const annual: Array<{ year: string; records: Record<string, unknown>[]; total: number }> = [];
+      for (let i = 0; i < years.length; i += 5) {
+        const batch = await Promise.all(years.slice(i, i + 5).map(async year => {
+          const result = await fetchYear(year, 0, pageSize);
+          if (result.total === null) throw new Error(`Аршин не вернул количество записей за ${year} год`);
+          return { year, records: result.records, total: result.total };
+        }));
+        annual.push(...batch);
+      }
+      total = annual.reduce((sum, entry) => sum + entry.total, 0);
+      records = [];
+      let skip = (page - 1) * pageSize;
+      for (const entry of annual) {
+        if (skip >= entry.total) { skip -= entry.total; continue; }
+        const take = Math.min(pageSize - records.length, entry.total - skip);
+        if (take <= 0) break;
+        if (skip + take <= entry.records.length) {
+          records.push(...entry.records.slice(skip, skip + take));
+        } else {
+          const result = await fetchYear(entry.year, skip, take);
+          records.push(...result.records);
+        }
+        skip = 0;
+        if (records.length >= pageSize) break;
+      }
+    }
 
     const seen = new Set<string>();
     const items: ArshinVerificationRecord[] = records
@@ -266,8 +310,6 @@ export async function searchArshinBySerial(serial: string, registry?: string, fi
       }))
       .sort((a, b) => b.verificationDate.localeCompare(a.verificationDate));
 
-    const rawTotal = data.result?.count ?? data.result?.total;
-    const total = rawTotal != null && Number.isFinite(Number(rawTotal)) ? Number(rawTotal) : null;
     return { success: true as const, items, total, totalPages: Math.max(1, total === null ? (filters.page || 1) + (records.length === pageSize ? 1 : 0) : Math.ceil(total / pageSize)) };
   } catch (error) {
     console.error("Arshin serial search failed:", error);
