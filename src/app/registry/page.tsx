@@ -50,6 +50,8 @@ function RegistrySearchContent() {
   const requestId = useRef(0);
   const arshinAbort = useRef<AbortController | null>(null);
   const [loading, setLoading] = useState(true);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyWarning, setHistoryWarning] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [results, setResults] = useState<any[]>([]);
   const [arshinResults, setArshinResults] = useState<ArshinVerificationRecord[]>([]);
@@ -206,33 +208,59 @@ function RegistrySearchContent() {
     setTotalPages(1);
     setExpandedRecordId(null);
     setArshinResults([]);
+    setArshinTotal(null);
+    setHistoryLoading(false);
+    setHistoryWarning(null);
     const id = ++requestId.current;
 
     arshinAbort.current?.abort();
     const controller = new AbortController();
     arshinAbort.current = controller;
     const params = new URLSearchParams({ serial, registry: registry || "", title: filters.title || "", organization: filters.organization || "", designation: filters.designation || "", page: String(filters.page || 1), pageSize: String(filters.pageSize || 20), year: filters.year || "" });
-    let res: { success: boolean; items: ArshinVerificationRecord[]; total?: number | null; totalPages?: number; error?: string };
-    try {
-      const response = await fetch(`/api/registry/verifications?${params}`, { signal: controller.signal });
+    type SearchResponse = { success: boolean; items: ArshinVerificationRecord[]; total?: number | null; totalPages?: number; error?: string };
+    const fetchResults = async (query: URLSearchParams): Promise<SearchResponse> => {
+      const response = await fetch(`/api/registry/verifications?${query}`, { signal: controller.signal });
       if (!response.ok) throw new Error("Не удалось получить результаты поверок");
-      res = await response.json();
-    } catch {
-      if (controller.signal.aborted || id !== requestId.current) return;
-      setError("Не удалось загрузить результаты. Попробуйте ещё раз.");
-      setLoading(false);
-      return;
-    }
-    if (id !== requestId.current) return;
-    setLoading(false);
-
-    if (res.success) {
+      return response.json();
+    };
+    const applyResults = (res: SearchResponse, preview = false) => {
       setArshinResults(res.items.filter(item => (!serial.trim() || item.serial.trim() === serial.trim()) && (!registry?.trim() || item.registry.trim() === registry.trim())));
-      setTotalPages(res.totalPages || 1);
-      setArshinTotal(res.total ?? null);
-    } else {
-      setArshinResults([]);
-      setError(res.error || "Не удалось выполнить поиск во ФГИС «АРШИН»");
+      setTotalPages(preview ? 1 : res.totalPages || 1);
+      setArshinTotal(preview ? null : res.total ?? null);
+      setLoading(false);
+    };
+    const active = () => !controller.signal.aborted && id === requestId.current;
+    let previewShown = false;
+    try {
+      if (!filters.year && (filters.page || 1) === 1) {
+        setHistoryLoading(true);
+        const latest = new URLSearchParams(params);
+        latest.set("year", String(new Date().getFullYear()));
+        try {
+          const preview = await fetchResults(latest);
+          if (!active()) return;
+          if (preview.success && preview.items.length > 0) {
+            applyResults(preview, true);
+            previewShown = true;
+          }
+        } catch {
+          if (!active()) return;
+        }
+      }
+      const res = await fetchResults(params);
+      if (!active()) return;
+      if (!res.success) throw new Error(res.error || "Не удалось выполнить поиск во ФГИС «АРШИН»");
+      applyResults(res);
+    } catch (err) {
+      if (!active()) return;
+      const message = err instanceof Error ? err.message : "Не удалось загрузить результаты";
+      if (previewShown) setHistoryWarning("Показаны свежие записи. Полная история пока недоступна: " + message);
+      else setError(message);
+    } finally {
+      if (active()) {
+        setLoading(false);
+        setHistoryLoading(false);
+      }
     }
   };
 
@@ -609,8 +637,11 @@ function RegistrySearchContent() {
         {/* Results Block */}
         <div className={styles.resultsWrapper}>
             <h2 className={styles.resultsHeading}>
-              {loading ? "Загрузка приборов..." : searchMode === "arshin" ? `Результаты поверок СИ (${arshinResults.length})` : `Последние добавленные приборы (${results.length} на странице)`}
+              {loading ? (historyLoading ? "Поиск поверок за все годы..." : "Загрузка приборов...") : searchMode === "arshin" ? `Результаты поверок СИ (${arshinResults.length})` : `Последние добавленные приборы (${results.length} на странице)`}
             </h2>
+
+            {historyLoading && !loading && <p role="status" style={{ margin: "8px 0 16px", color: "var(--text-muted)" }}>Показаны свежие поверки. История за остальные годы загружается…</p>}
+            {historyWarning && <p role="status" style={{ margin: "8px 0 16px", color: "var(--text-muted)" }}>{historyWarning}</p>}
 
             {loading && (
               <div className={styles.loadingSkeleton}>
