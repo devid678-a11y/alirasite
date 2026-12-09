@@ -1,4 +1,4 @@
-import {makeInstrumentPdf} from "./instrument-pdf.js?v=1";
+import {makeInstrumentPdf} from "./instrument-pdf.js?v=2";
 import {setupPwa, syncPush} from "./pwa.js?v=verified-device-test";
 import {readRegister} from "./import.js";
 
