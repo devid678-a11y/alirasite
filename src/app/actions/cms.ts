@@ -558,7 +558,7 @@ async function notifyIndexNow(urls: string[]) {
   const host = "xn--80aapko5acgl.xn--p1ai";
   const key = "8d22dfb7f94d4d1685e13cbfe4b26715";
   try {
-    const res = await fetch("https://api.indexnow.org/indexnow", {
+    const res = await fetch("https://yandex.com/indexnow", {
       method:"POST", headers:{"Content-Type":"application/json; charset=utf-8"},
       body:JSON.stringify({host,key,keyLocation:`https://${host}/${key}.txt`,urlList:[...new Set(urls)]}),
       signal:AbortSignal.timeout(8000)

@@ -30,10 +30,10 @@ const previous = new Set(before.urls), current = new Set(urls);
 const changed = new Set([...urls.filter(u=>!previous.has(u) || groups.shared!==before.groups.shared || (u.startsWith(origin+"/catalog") && groups.catalog!==before.groups.catalog) || (u.startsWith(origin+"/services") && groups.services!==before.groups.services)),...before.urls.filter(u=>!current.has(u))]);
 console.log("IndexNow: "+changed.size+" URLs changed, "+urls.length+" sitemap URLs.");
 const list=[...changed];
-for(let i=0;i<list.length;i+=1000){
- const res=await fetch("https://api.indexnow.org/indexnow",{method:"POST",headers:{"Content-Type":"application/json; charset=utf-8"},body:JSON.stringify({host,key,keyLocation:origin+"/"+key+".txt",urlList:list.slice(i,i+1000)}),signal:AbortSignal.timeout(30000)});
- console.log("IndexNow batch "+(i/1000+1)+": HTTP "+res.status);
- if(![200,202].includes(res.status)) throw new Error("IndexNow HTTP "+res.status);
+for(let i=0;i<list.length;i+=10000){
+ const res=await fetch("https://yandex.com/indexnow",{method:"POST",headers:{"Content-Type":"application/json; charset=utf-8"},body:JSON.stringify({host,key,keyLocation:origin+"/"+key+".txt",urlList:list.slice(i,i+10000)}),signal:AbortSignal.timeout(30000)});
+ console.log("IndexNow batch "+(i/10000+1)+": HTTP "+res.status);
+ if(![200,202].includes(res.status)) throw new Error("IndexNow HTTP "+res.status+" "+(await res.text()).slice(0,300));
 }
 await writeFile(stateFile+".tmp",JSON.stringify({urls,groups}));
 await rename(stateFile+".tmp",stateFile);
