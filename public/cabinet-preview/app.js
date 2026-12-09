@@ -1,3 +1,4 @@
+import {makeInstrumentPdf} from "./instrument-pdf.js?v=1";
 import {setupPwa, syncPush} from "./pwa.js?v=verified-device-test";
 import {readRegister} from "./import.js";
 
@@ -138,8 +139,8 @@ function details(i) {
   return heading(esc(i.name),esc([i.maker,i.model].filter(Boolean).join(" ")),newRequest)+
     `<div class="panel"><div class="row"><strong>Следующая поверка: ${fmt(i.due)}</strong>${arshinLink(i.arshinUrl)}${badge(i)}</div></div>
     <div class="grid">${[fields[1],...importFields.slice(1)].map(([key,label])=>`<div class="card"><small>${label}</small><br><strong>${esc(i[key])||"—"}</strong></div>`).join("")}</div>
-    <div class="tools">${button("edit","Редактировать")}${button("clone","Копировать")}${button("log","Записать результат поверки")}${button("label","Печать этикетки")}${button("archive",i.archived?"Вернуть из архива":"В архив")}</div>
-    <h2>История поверок</h2>${i.records.length ? i.records.map(r=>`<article class="card"><div class="row"><strong>${fmt(r.date)}</strong><span>${esc(r.result||"Нет результата")}</span></div><p>${esc(r.provider||"")}</p><small>Свидетельство: ${esc(r.certificate)||"—"} · Следующая поверка: ${fmt(r.due)}</small></article>`).join("") : empty("Записей о поверке пока нет.")}`;
+    <div class="tools">${button("instrument-pdf","Скачать PDF",true)}${button("edit","Редактировать")}${button("clone","Копировать")}${button("log","Записать результат поверки")}${button("label","Печать этикетки")}${button("archive",i.archived?"Вернуть из архива":"В архив")}</div>
+    <h2>История поверок</h2>${i.records.length ? i.records.map((r,index)=>`<article class="card"><div class="row"><strong>${fmt(r.date)}</strong><span>${esc(r.result||"Нет результата")}</span></div><p>${esc(r.provider||"")}</p><small>Свидетельство: ${esc(r.certificate)||"—"} · Следующая поверка: ${fmt(r.due)}</small><div class="tools">${button("instrument-pdf/"+index,"Скачать PDF по этой поверке")}</div></article>`).join("") : empty("Записей о поверке пока нет.")}`;
 }
 function schedule() {
   const instruments = active();
@@ -360,6 +361,24 @@ function reportRows(key) {
   if(key==="history") return [["Прибор","Дата поверки","Результат","Свидетельство"],...state.instruments.flatMap(i=>i.records.map(r=>[i.name,r.date,r.result,r.certificate]))];
   return [columns,...active().filter(i=>key==="all"||status(i)===key).map(i=>[i.name,i.code,i.serial,i.model,i.due])];
 }
+async function printInstrumentExtract(i, recordIndex) {
+  if (!i) return;
+  const records = Array.isArray(i.records) ? i.records : [];
+  const indexed = records.map((r,index)=>({r,index})).sort((a,b)=>String(b.r.date||"").localeCompare(String(a.r.date||"")));
+  const r = recordIndex === undefined ? indexed[0]?.r : records[recordIndex];
+  const latest = r && r === indexed[0]?.r;
+  const source = latest && /^https:\/\/fgis\.gost\.ru\/fundmetrology\/cm\/results\/[\w.-]+$/.test(i.arshinUrl||"") ? i.arshinUrl : "";
+  try {
+    const blob = await makeInstrumentPdf(i,r,state.settings?.company,source);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href=url; a.download="ALIRA-"+String(i.serial||i.id||"instrument").replace(/[^\w.-]/g,"_")+".pdf";
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),30000);
+    notify("PDF сформирован.");
+  } catch(error) { console.error(error); notify("Не удалось сформировать PDF. Попробуйте ещё раз."); }
+}
+
 function printTable(title,rows) {
   const win = window.open("","_blank");
   if(!win) { notify("Разрешите открытие окна для печати."); return; }
@@ -375,6 +394,7 @@ document.addEventListener("click",event=>{
   const {arg} = route();
   const i = state.instruments.find(item=>item.id===arg);
   const actions = {
+    "instrument-pdf":()=>printInstrumentExtract(i,key===undefined?undefined:Number(key)),
     close:()=>$("dialog").close(), add:()=>instrumentForm(), edit:()=>instrumentForm(i,true),
     clone:()=>instrumentForm({...i,code:"",serial:"",due:""}), request:()=>requestForm(i),
     "add-row":()=>$("items").insertAdjacentHTML("beforeend",itemRow()),
