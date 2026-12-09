@@ -246,14 +246,15 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const product = products.find((item: any) => canonicalCatalogSegment(String(item.id || "")) === lastSlugPart);
   if (product) {
     const productName = cleanMetaText(product.name) || "Средство измерений";
-    const title = "Купить " + productName + " | АЛИРА";
+    const title = productName + " — купить, поставка | АЛИРА";
     const description = getProductMetaDescription(product);
+    const productCanonical = "/catalog/" + [getCanonicalCategoryPath(String(product.categoryId || ""), categories), canonicalCatalogSegment(String(product.id))].filter(Boolean).join("/");
 
     return {
       title: { absolute: title },
       description,
-      alternates: { canonical },
-      openGraph: { title, description, url: canonical },
+      alternates: { canonical: productCanonical },
+      openGraph: { title, description, url: productCanonical },
       twitter: { title, description },
     };
   }

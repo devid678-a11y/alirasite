@@ -34,6 +34,8 @@ const legacyCatalogRedirectSources = [
 ];
 
 const nextConfig = {
+  // Render route-specific titles and descriptions in the initial HTML head.
+  htmlLimitedBots: /.*/,
   async redirects() {
     return legacyCatalogRedirectSources.map((source) => ({
       source,

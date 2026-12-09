@@ -1,3 +1,4 @@
+import { verificationCategories } from "./services/verification/category-data";
 import { MetadataRoute } from "next";
 import { getProducts } from "@/app/actions/cms";
 import { canonicalCatalogSegment, getCanonicalCategoryPath } from "./catalog/catalog-utils";
@@ -22,6 +23,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     "/registry",
     "/services/verification",
     "/services/verification/spectrum-analyzers",
+    ...Object.keys(verificationCategories).filter(c => c !== "analizatory-spektra").map(c => "/services/verification/" + c),
     "/services/gosreestr",
     "/services/repair",
     "/request-quote"

@@ -1,5 +1,7 @@
 import React from "react";
 import Link from "next/link";
+import { verificationCategories } from "./category-data";
+import categoryStyles from "./template-preview.module.css";
 import ServicesClient from "../ServicesClient";
 import ServiceLanding from "../ServiceLanding";
 import { getPagesData, getDocs } from "@/app/actions/cms";
@@ -51,7 +53,7 @@ export default async function VerificationPage() {
       <ServiceLanding
         eyebrow="АЛИРА / ПОВЕРКА СРЕДСТВ ИЗМЕРЕНИЙ"
         title="Поверка средств измерений"
-        description="Проводим поверку широкого спектра средств измерений для предприятий и организаций. Поможем определить возможность поверки вашего оборудования, рассчитаем стоимость и сроки, организуем проведение работ и оформление результатов. Работаем с различными категориями измерительных приборов — от распространённых средств измерений до сложного специализированного оборудования."
+        description="Проводим поверку широкого спектра средств измерений для предприятий и организаций. Поможем определить возможность поверки вашего оборудования, согласуем сроки, организуем проведение работ и оформление результатов. Работаем с различными категориями измерительных приборов — от распространённых средств измерений до сложного специализированного оборудования."
         primaryActionLabel="Оставить заявку"
         heroFootnote="ООО «АЛИРА» · Метрологические услуги для предприятий"
         asideTitle="Для начала достаточно контакта"
@@ -86,8 +88,8 @@ export default async function VerificationPage() {
           },
           {
             number: "02",
-            title: "Получите расчёт",
-            text: "Проверим возможность поверки, согласуем стоимость, сроки и порядок передачи оборудования. При необходимости уточним технические характеристики.",
+            title: "Согласуйте условия",
+            text: "Проверим возможность поверки, согласуем сроки и порядок передачи оборудования. При необходимости уточним технические характеристики.",
           },
           {
             number: "03",
@@ -100,19 +102,16 @@ export default async function VerificationPage() {
             text: "По завершении поверки сведения о результатах вносятся во ФГИС «АРШИН» в установленном порядке. При необходимости оформляются дополнительные документы.",
           },
         ]}
-        ctaEyebrow="ОБОРУДОВАНИЕ И РАСЧЁТ"
+        ctaEyebrow="ОБОРУДОВАНИЕ И ПОВЕРКА"
         ctaTitle="Поверка различных видов средств измерений"
         ctaDescription="Работаем с широким перечнем измерительного оборудования, используемого в промышленности, лабораториях, производстве и других сферах деятельности. Поможем организовать поверку электрических, радиотехнических, оптических, геометрических, температурных, механических и других средств измерений. Не нашли свой прибор в перечне? Оставьте заявку — уточним возможность поверки."
         ctaActionLabel="Оставить заявку"
         relatedHref="/services/gosreestr"
         relatedLabel="Нужны испытания для утверждения типа?"
       />
-      <p style={{ maxWidth: 1200, margin: "0 auto 24px", padding: "0 20px", color: "var(--text-muted)" }}>
-        Для отдельных типов приборов доступны специальные условия поверки:{" "}
-        <Link href="/services/verification/spectrum-analyzers" style={{ color: "var(--primary)", fontWeight: 600 }}>
-          поверка анализаторов спектра
-        </Link>.
-      </p>
+      <section className={categoryStyles.page + " " + categoryStyles.commercialPage}>
+        <div className={categoryStyles.process}><h2>Поверка по категориям приборов</h2><ul className={categoryStyles.instrumentList}>{Object.values(verificationCategories).map(c => <li key={c.slug}><Link href={"/services/verification/"+(c.slug === "analizatory-spektra" ? "spectrum-analyzers" : c.slug)}>{c.h1} →</Link></li>)}</ul></div>
+      </section>
       <ServicesClient servicesData={servicesData} labDocs={labDocs} requestForm="calibration" fixedServiceSubtype="verification" />
     </div>
   );
