@@ -151,6 +151,7 @@
 .commercialPage .details { background:transparent; margin:0; padding:33px 0; border-top:1px solid #d9e3ef; border-bottom:0; }
 .commercialPage .process { padding:33px 0; border-top:1px solid #d9e3ef; }
 .commercialPage .sectionHeading h2,.commercialPage .process h2 { font-size:clamp(25px,3vw,34px); font-weight:750; letter-spacing:-.025em; }
+.commercialPage .sectionHeading > h2 + p { margin-top:14px; }
 .commercialPage .sectionHeading > p:last-child,.commercialPage .requestText { font-size:14px; line-height:1.6; }
 .instrumentList { list-style:none; padding:0; margin:20px 0 0; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 24px; }
 .instrumentList li { border-bottom:1px solid #d9e3ef; padding:13px 0; font-size:15px; color:#263a52; font-weight:500; }
