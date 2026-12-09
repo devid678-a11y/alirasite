@@ -1,3 +1,4 @@
+import {makeInstrumentPdf} from "./instrument-pdf.js?v=1";
 import {setupPwa, syncPush} from "./pwa.js?v=verified-device-test";
 import {readRegister} from "./import.js";
 
@@ -138,8 +139,8 @@ function details(i) {
   return heading(esc(i.name),esc([i.maker,i.model].filter(Boolean).join(" ")),newRequest)+
     `<div class="panel"><div class="row"><strong>Следующая поверка: ${fmt(i.due)}</strong>${arshinLink(i.arshinUrl)}${badge(i)}</div></div>
     <div class="grid">${[fields[1],...importFields.slice(1)].map(([key,label])=>`<div class="card"><small>${label}</small><br><strong>${esc(i[key])||"—"}</strong></div>`).join("")}</div>
-    <div class="tools">${button("instrument-pdf","Сформировать PDF",true)}${button("edit","Редактировать")}${button("clone","Копировать")}${button("log","Записать результат поверки")}${button("label","Печать этикетки")}${button("archive",i.archived?"Вернуть из архива":"В архив")}</div>
-    <h2>История поверок</h2>${i.records.length ? i.records.map((r,index)=>`<article class="card"><div class="row"><strong>${fmt(r.date)}</strong><span>${esc(r.result||"Нет результата")}</span></div><p>${esc(r.provider||"")}</p><small>Свидетельство: ${esc(r.certificate)||"—"} · Следующая поверка: ${fmt(r.due)}</small><div class="tools">${button("instrument-pdf/"+index,"PDF по этой поверке")}</div></article>`).join("") : empty("Записей о поверке пока нет.")}`;
+    <div class="tools">${button("instrument-pdf","Скачать PDF",true)}${button("edit","Редактировать")}${button("clone","Копировать")}${button("log","Записать результат поверки")}${button("label","Печать этикетки")}${button("archive",i.archived?"Вернуть из архива":"В архив")}</div>
+    <h2>История поверок</h2>${i.records.length ? i.records.map((r,index)=>`<article class="card"><div class="row"><strong>${fmt(r.date)}</strong><span>${esc(r.result||"Нет результата")}</span></div><p>${esc(r.provider||"")}</p><small>Свидетельство: ${esc(r.certificate)||"—"} · Следующая поверка: ${fmt(r.due)}</small><div class="tools">${button("instrument-pdf/"+index,"Скачать PDF по этой поверке")}</div></article>`).join("") : empty("Записей о поверке пока нет.")}`;
 }
 function schedule() {
   const instruments = active();
@@ -360,30 +361,22 @@ function reportRows(key) {
   if(key==="history") return [["Прибор","Дата поверки","Результат","Свидетельство"],...state.instruments.flatMap(i=>i.records.map(r=>[i.name,r.date,r.result,r.certificate]))];
   return [columns,...active().filter(i=>key==="all"||status(i)===key).map(i=>[i.name,i.code,i.serial,i.model,i.due])];
 }
-function printInstrumentExtract(i, recordIndex) {
+async function printInstrumentExtract(i, recordIndex) {
   if (!i) return;
   const records = Array.isArray(i.records) ? i.records : [];
   const indexed = records.map((r,index)=>({r,index})).sort((a,b)=>String(b.r.date||"").localeCompare(String(a.r.date||"")));
   const r = recordIndex === undefined ? indexed[0]?.r : records[recordIndex];
   const latest = r && r === indexed[0]?.r;
   const source = latest && /^https:\/\/fgis\.gost\.ru\/fundmetrology\/cm\/results\/[\w.-]+$/.test(i.arshinUrl||"") ? i.arshinUrl : "";
-  const result = r?.result || "Не указан";
-  const row = (label,value)=>`<tr><th scope="row">${esc(label)}</th><td>${esc(value||"—")}</td></tr>`;
-  const logo = new URL("/logo-new.png",location.origin).href;
-  const win = window.open("","_blank");
-  if (!win) { notify("Разрешите открытие окна для печати."); return; }
-  win.opener=null;
-  win.document.write(`<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>АЛИРА — сведения о приборе ${esc(i.serial||i.name)}</title><style>
-  @page{size:A4;margin:16mm}*{box-sizing:border-box}body{margin:0 auto;max-width:210mm;padding:16mm;font:14px Arial,sans-serif;color:#172a40;background:#fff}header{display:flex;align-items:center;justify-content:space-between;border-bottom:3px solid #173b69;padding-bottom:14px;margin-bottom:24px}.brand{display:flex;align-items:center;gap:12px;font-size:26px;font-weight:800;letter-spacing:2px;color:#173b69}.brand img{width:55px;height:55px;object-fit:contain}header small{color:#566b82;text-align:right}h1{font-size:24px;margin:0 0 8px;color:#173b69}h2{font-size:16px;margin:22px 0 8px;color:#173b69}p{line-height:1.55;margin:8px 0}table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{text-align:left;vertical-align:top;padding:9px 10px;border-bottom:1px solid #dce5ef;overflow-wrap:anywhere}th{width:39%;font-weight:500;color:#566b82;background:#f3f6fa}tr{break-inside:avoid}a{color:#173b69;overflow-wrap:anywhere}.note{border-left:3px solid #173b69;padding:8px 12px;background:#f3f6fa;margin-top:22px;font-size:12px}.toolbar{margin-top:24px}button{background:#173b69;color:white;border:0;border-radius:8px;padding:12px 20px;font:inherit;cursor:pointer}footer{margin-top:18px;color:#566b82;font-size:12px}@media print{body{padding:0;max-width:none}.toolbar{display:none}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style></head><body>
-  <header><div class="brand"><img src="${esc(logo)}" alt="">АЛИРА</div><small>Метрологический учёт<br>Информационный документ</small></header>
-  <h1>Сведения о средстве измерений и поверке</h1><p>Сформировано: ${esc(new Date().toLocaleDateString("ru-RU"))}</p>
-  <h2>Средство измерений</h2><table>${row("Наименование СИ",i.name)}${row("Тип / модель",i.model)}${row("Номер в Госреестре",i.registry)}${row("Заводской / серийный номер",i.serial)}${row("Производитель",i.maker)}${row("Владелец (по данным кабинета)",state.settings?.company)}</table>
-  <h2>Сведения о поверке</h2><table>${row("Организация-поверитель",r?.provider)}${row("Дата поверки",r?.date?fmt(r.date):"")}${row("Результат поверки",result)}${row("Номер свидетельства / извещения",r?.certificate)}${row("Следующая поверка",r?.due?fmt(r.due):"")}</table>
-  <h2>Источник сведений</h2><p>${source?`Ссылка из карточки прибора (соответствие выбранной поверке не проверено): <a href="${esc(source)}" target="_blank" rel="noopener noreferrer">${esc(source)}</a>`:"Ссылка на запись ФГИС «Аршин» для выбранной поверки отсутствует."}</p>
-  <div class="note">Документ сформирован сервисом АЛИРА по данным личного кабинета. Не является свидетельством о поверке или извещением о непригодности и не подтверждает проведение поверки АЛИРОЙ. Актуальность сведений следует проверять по записи ФГИС «Аршин».</div>
-  <footer>АЛИРА · Сервис метрологического учёта</footer><div class="toolbar"><button id="print">Печать / сохранить PDF</button></div></body></html>`);
-  win.document.close();
-  win.document.getElementById("print").addEventListener("click",()=>win.print());
+  try {
+    const blob = await makeInstrumentPdf(i,r,state.settings?.company,source);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href=url; a.download="ALIRA-"+String(i.serial||i.id||"instrument").replace(/[^\w.-]/g,"_")+".pdf";
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),30000);
+    notify("PDF сформирован.");
+  } catch(error) { console.error(error); notify("Не удалось сформировать PDF. Попробуйте ещё раз."); }
 }
 
 function printTable(title,rows) {
