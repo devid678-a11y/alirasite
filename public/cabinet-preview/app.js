@@ -11,7 +11,7 @@ const shifted = days => iso(new Date(+now + days * 86400000));
 const fmt = value => value ? new Date(value+"T12:00:00").toLocaleDateString("ru-RU") : "—";
 const uid = () => crypto.randomUUID();
 const sections = {
-  overview:["⌂","Обзор"], instruments:["▤","Приборы"], schedule:["▦","Сроки"], requests:["◷","Заявки"],
+  overview:["⌂","Обзор"], instruments:["▤","Реестр поверок"], schedule:["▦","Сроки"], requests:["◷","Заявки"],
   documents:["▧","Документы"], import:["⇧","Импорт"], reports:["▥","Отчёты"],
   activity:["≡","История"], settings:["⚙","Настройки"]
 };
@@ -45,10 +45,10 @@ const arshinLink = url => /^https:\/\/fgis\.gost\.ru\/fundmetrology\/cm\/results
 const defaultState = {instruments:initial, requests:[], activity:[], settings:{company:"Демо организация",email:"",days:[30,14,7]}, views:[]};
 let state;
 try { state = JSON.parse(localStorage.getItem(storage)) || defaultState; } catch { state = defaultState; }
-let filter = "", dueFilter = "all", sort = "code", month = new Date(now.getFullYear(),now.getMonth(),1), scheduleMode = "list";
+let filter = "", dueFilter = "all", sort = "name", month = new Date(now.getFullYear(),now.getMonth(),1), scheduleMode = "list";
 let registerStatus = "all", compact = false, pageNumber = 0, pageSize = 25, sortDescending = false, scheduleWindow = "30";
 const selected = new Set(), hiddenColumns = new Set();
-const registerColumns = {code:"Учётный №",name:"Название",model:"Тип",registry:"№ Госреестра",serial:"Заводской номер",status:"Статус",due:"Следующая поверка"};
+const registerColumns = {name:"Название",model:"Тип",registry:"№ Госреестра",serial:"Заводской номер",status:"Статус",due:"Следующая поверка"};
 let imported, mapping, importError = "", fileVersion = 0;
 let noticeTimer;
 
@@ -80,9 +80,9 @@ const newRequest = button("request","Заявка на поверку",true);
 
 function instrumentList(items) {
   if(!items.length) return empty("Приборы не найдены.");
-  return `<div class="panel scroll desktop-table"><table><thead><tr><th>Прибор</th><th>Учётный №</th><th>Заводской №</th><th>Подразделение</th><th>Следующая поверка</th><th>Состояние</th></tr></thead><tbody>
-    ${items.map(i=>`<tr><td>${instrumentLink(i)} <small>${esc([i.maker,i.model].filter(Boolean).join(" "))}</small></td><td>${esc(i.code)||"—"}</td><td>${esc(i.serial)||"—"}</td><td>${esc(i.location)||"—"}</td><td>${fmt(i.due)}</td><td>${badge(i)}</td></tr>`).join("")}</tbody></table></div>
-    <div class="mobile-list">${items.map(i=>`<article class="card"><div class="row">${instrumentLink(i)}${badge(i)}</div><p class="muted">${esc([i.maker,i.model,i.code,i.serial&&"зав. № "+i.serial].filter(Boolean).join(" · "))}</p><small>Следующая поверка</small><br><strong>${fmt(i.due)}</strong></article>`).join("")}</div>`;
+  return `<div class="panel scroll desktop-table"><table><thead><tr><th>Прибор</th><th>№ Госреестра</th><th>Заводской №</th><th>Следующая поверка</th><th>Состояние</th></tr></thead><tbody>
+    ${items.map(i=>`<tr><td>${instrumentLink(i)} <small>${esc([i.maker,i.model].filter(Boolean).join(" "))}</small></td><td>${esc(i.registry)||"—"}</td><td>${esc(i.serial)||"—"}</td><td>${fmt(i.due)}</td><td>${badge(i)}</td></tr>`).join("")}</tbody></table></div>
+    <div class="mobile-list">${items.map(i=>`<article class="card"><div class="row">${instrumentLink(i)}${badge(i)}</div><p class="muted">${esc([i.maker,i.model,i.registry,i.serial&&"зав. № "+i.serial].filter(Boolean).join(" · "))}</p><small>Следующая поверка</small><br><strong>${fmt(i.due)}</strong></article>`).join("")}</div>`;
 }
 function filtered() {
   return state.instruments.filter(i=>registerStatus==="all"||(registerStatus==="archived" ? i.archived : !i.archived))
@@ -99,18 +99,18 @@ function registerRows() {
   pageNumber = Math.min(pageNumber,pages-1);
   const start = pageNumber*pageSize, items = rows.slice(start,start+pageSize);
   const columns = Object.keys(registerColumns).filter(key=>!hiddenColumns.has(key));
-  const checkbox = i => `<input type="checkbox" data-pick="${i.id}" aria-label="Выбрать ${esc(i.code||i.name)}" ${selected.has(i.id)?"checked":""}>`;
+  const checkbox = i => `<input type="checkbox" data-pick="${i.id}" aria-label="Выбрать ${esc(i.name)}" ${selected.has(i.id)?"checked":""}>`;
   const life = i => `<span class="badge ${i.archived?"":"ok"}">${i.archived?"В архиве":"Активен"}</span>`;
   const due = i => `${fmt(i.due)} ${arshinLink(i.arshinUrl)} ${["late","soon"].includes(status(i))&&!i.archived?badge(i):""}`;
   const code = i => `<a class="instrument-code" href="#instrument/${i.id}">${esc(i.code||i.name)}</a>`;
-  const cells = i => ({code:code(i),name:esc(i.name),model:esc(i.model)||"—",registry:esc(i.registry)||"—",serial:esc(i.serial)||"—",status:life(i),due:due(i)});
-  return `<div class="register-options"><details class="column-picker"><summary>Столбцы</summary><div>${Object.entries(registerColumns).filter(([key])=>key!=="code").map(([key,label])=>`<label class="check"><input type="checkbox" data-column="${key}" ${hiddenColumns.has(key)?"":"checked"}>${label}</label>`).join("")}</div></details>
+  const cells = i => ({code:code(i),name:instrumentLink(i),model:esc(i.model)||"—",registry:esc(i.registry)||"—",serial:esc(i.serial)||"—",status:life(i),due:due(i)});
+  return `<div class="register-options"><details class="column-picker"><summary>Столбцы</summary><div>${Object.entries(registerColumns).filter(([key])=>key!=="name").map(([key,label])=>`<label class="check"><input type="checkbox" data-column="${key}" ${hiddenColumns.has(key)?"":"checked"}>${label}</label>`).join("")}</div></details>
     <button data-action="compact" aria-pressed="${compact}">Компактный вид ${compact?"вкл.":"выкл."}</button>
     <span class="muted count">${rows.length?start+1:0}–${start+items.length} из ${rows.length}</span></div>
     ${items.length?`<div class="scroll desktop-table"><table class="register-table"><thead><tr><th><input type="checkbox" id="pickPage" aria-label="Выбрать страницу" ${items.every(i=>selected.has(i.id))?"checked":""}></th>${columns.map(key=>`<th><button data-action="sort/${key}">${registerColumns[key]}${sort===key?(sortDescending?" ↓":" ↑"):""}</button></th>`).join("")}</tr></thead><tbody>
     ${items.map(i=>{const row=cells(i);return `<tr class="${status(i)==="late"&&!i.archived?"overdue":""}"><td>${checkbox(i)}</td>${columns.map(key=>`<td>${row[key]}</td>`).join("")}</tr>`;}).join("")}</tbody></table></div>
     <div class="mobile-list">${items.map(i=>`<div class="register-mobile-row">${checkbox(i)}<article class="${status(i)==="late"&&!i.archived?"overdue":""}"><div class="row">${code(i)}${columns.includes("status")?life(i):""}</div>
-    <p class="muted">${esc([columns.includes("name")&&i.name,columns.includes("model")&&i.model,columns.includes("registry")&&i.registry&&"Госреестр № "+i.registry,columns.includes("serial")&&i.serial&&"Зав. № "+i.serial].filter(Boolean).join(" · "))}</p>
+    <p class="muted">${esc([columns.includes("model")&&i.model,columns.includes("registry")&&i.registry&&"Госреестр № "+i.registry,columns.includes("serial")&&i.serial&&"Зав. № "+i.serial].filter(Boolean).join(" · "))}</p>
     ${columns.includes("due")?`<div>Поверка: ${due(i)}</div>`:""}</article></div>`).join("")}</div>`:empty("Приборы не найдены.")}
     <div class="register-footer"><label>Строк на странице <select id="pageSize">${[25,50,100].map(n=>`<option ${n===pageSize?"selected":""}>${n}</option>`).join("")}</select></label>
     <div class="row"><button data-action="page/prev" ${pageNumber===0?"disabled":""}>Назад</button><small>${pageNumber+1} из ${pages}</small><button data-action="page/next" ${pageNumber+1===pages?"disabled":""}>Далее</button></div></div>`;
@@ -129,8 +129,8 @@ function overview() {
 function instruments() {
   const buckets = {all:"Все",late:"Просрочены",soon:"Скоро поверка",none:"Без даты",ok:"Действует"};
   const items=state.instruments;
-  return heading("Приборы",`В реестре: ${items.length}`,`<div class="heading-actions">${button("labels","Печать этикеток")}${button("add","Добавить прибор",true)}</div>`)+
-    `<section class="panel register"><div class="register-search"><input id="search" type="search" aria-label="Поиск приборов" placeholder="Номер, тип, производитель, подразделение" value="${esc(filter)}">
+  return heading("Реестр поверок",`В реестре: ${items.length}`,`<div class="heading-actions">${button("request","Заявка на поверку") }${button("add","Добавить прибор",true)}</div>`)+
+    `<section class="panel register"><div class="register-search"><input id="search" type="search" aria-label="Поиск приборов" placeholder="Название, тип, заводской номер, Госреестр" value="${esc(filter)}">
     <select id="registerStatus" aria-label="Статус прибора">${Object.entries({all:"Все статусы",active:"Активен",archived:"В архиве"}).map(([key,label])=>`<option value="${key}" ${registerStatus===key?"selected":""}>${label}</option>`).join("")}</select></div>
     <div class="register-filters">${Object.entries(buckets).map(([key,label])=>`<a href="#instruments${key==="all"?"":"/"+key}" ${key===dueFilter?'aria-current="true"':""}>${label} <span>${items.filter(i=>key==="all"||status(i)===key).length}</span></a>`).join("")}</div>
     <div id="instrumentResults" class="${compact?"compact":""}">${registerRows()}</div></section>`;
@@ -138,8 +138,8 @@ function instruments() {
 function details(i) {
   return heading(esc(i.name),esc([i.maker,i.model].filter(Boolean).join(" ")),newRequest)+
     `<div class="panel"><div class="row"><strong>Следующая поверка: ${fmt(i.due)}</strong>${arshinLink(i.arshinUrl)}${badge(i)}</div></div>
-    <div class="grid">${[fields[1],...importFields.slice(1)].map(([key,label])=>`<div class="card"><small>${label}</small><br><strong>${esc(i[key])||"—"}</strong></div>`).join("")}</div>
-    <div class="tools">${button("instrument-pdf","Скачать PDF",true)}${button("edit","Редактировать")}${button("clone","Копировать")}${button("log","Записать результат поверки")}${button("label","Печать этикетки")}${button("archive",i.archived?"Вернуть из архива":"В архив")}</div>
+    <div class="grid">${importFields.slice(1).map(([key,label])=>`<div class="card"><small>${label}</small><br><strong>${esc(i[key])||"—"}</strong></div>`).join("")}</div>
+    <div class="tools">${button("instrument-pdf","Скачать PDF",true)}${button("edit","Редактировать")}${button("clone","Копировать")}${button("archive",i.archived?"Вернуть из архива":"В архив")}</div>
     <h2>История поверок</h2>${i.records.length ? i.records.map((r,index)=>`<article class="card"><div class="row"><strong>${fmt(r.date)}</strong><span>${esc(r.result||"Нет результата")}</span></div><p>${esc(r.provider||"")}</p><small>Свидетельство: ${esc(r.certificate)||"—"} · Следующая поверка: ${fmt(r.due)}</small><div class="tools">${button("instrument-pdf/"+index,"Скачать PDF по этой поверке")}</div></article>`).join("") : empty("Записей о поверке пока нет.")}`;
 }
 function schedule() {
@@ -301,7 +301,7 @@ function modal(title,inner,form,submit="Сохранить") {
 }
 function instrumentForm(i={},editing=false) {
   modal(editing?"Редактировать прибор":"Добавить прибор",
-    [fields[1],...importFields].map(([key,label])=>field(key,label,i[key],key==="name")).join("")+
+    importFields.map(([key,label])=>field(key,label,i[key],key==="name")).join("")+
     field("due","Следующая поверка",i.due,false,"date"),editing?"edit":"add");
 }
 function itemRow(name="") {
@@ -312,7 +312,7 @@ function requestForm(i) {
   modal("Заявка на поверку",
     field("contact","Телефон или email",state.settings.email,true)+
     `<label>Комментарий<textarea name="comment" rows="3"></textarea></label><strong>Список приборов</strong>
-    <div id="items">${i?itemRow(i.name):""}</div><p>${button("add-row","Добавить прибор")}</p>`,"request","Сохранить заявку");
+    <div id="items">${i?itemRow(i.name):state.instruments.filter(x=>selected.has(x.id)).map(x=>itemRow(x.name)).join("")}</div><p>${button("add-row","Добавить прибор")}</p>`,"request","Сохранить заявку");
 }
 function route() {
   const [page,arg] = location.hash.slice(1).split("/");
@@ -357,9 +357,9 @@ function csv(rows,name) {
   setTimeout(()=>URL.revokeObjectURL(url),3000);
 }
 function reportRows(key) {
-  const columns = ["Наименование","Учётный номер","Заводской номер","Модель","Дата следующей поверки"];
+  const columns = ["Наименование","№ Госреестра","Заводской номер","Тип","Дата следующей поверки"];
   if(key==="history") return [["Прибор","Дата поверки","Результат","Свидетельство"],...state.instruments.flatMap(i=>i.records.map(r=>[i.name,r.date,r.result,r.certificate]))];
-  return [columns,...active().filter(i=>key==="all"||status(i)===key).map(i=>[i.name,i.code,i.serial,i.model,i.due])];
+  return [columns,...active().filter(i=>key==="all"||status(i)===key).map(i=>[i.name,i.registry,i.serial,i.model,i.due])];
 }
 async function printInstrumentExtract(i, recordIndex) {
   if (!i) return;
