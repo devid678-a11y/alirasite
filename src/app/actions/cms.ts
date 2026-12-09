@@ -3,6 +3,7 @@
 import fs from "fs/promises";
 import path from "path";
 import { revalidatePath } from "next/cache";
+import { canonicalCatalogSegment, getCanonicalCategoryPath } from "@/app/catalog/catalog-utils";
 
 const STRAPI_URL = process.env.STRAPI_URL || 'http://127.0.0.1:1337';
 const PRODUCTS_FILE = "./src/data/products.json";
@@ -55,6 +56,7 @@ export async function getProducts() {
 export async function saveProduct(updatedProduct: any) {
   const products = await getProducts();
   const index = products.findIndex((p: any) => p.id === updatedProduct.id);
+  const previous = index >= 0 ? products[index] : null;
   
   if (index !== -1) {
     products[index] = updatedProduct;
@@ -69,27 +71,24 @@ export async function saveProduct(updatedProduct: any) {
   productsCache = { expiresAt: Date.now() + DATA_CACHE_TTL_MS, promise: Promise.resolve(products) };
   revalidatePath("/");
   revalidatePath("/catalog");
-  
-  notifyIndexNow([
-    "https://xn--80aapko5acgl.xn--p1ai/",
-    "https://xn--80aapko5acgl.xn--p1ai/catalog"
-  ]);
+  revalidatePath("/catalog/[...slug]", "page");
+  revalidatePath("/sitemap.xml");
+  await notifyIndexNow(await productIndexUrls([previous, updatedProduct]));
   
   return { success: true };
 }
 
 export async function deleteProduct(id: string) {
   const products = await getProducts();
+  const removed = products.find((p: any) => p.id === id);
   const filtered = products.filter((p: any) => p.id !== id);
   await fs.writeFile(PRODUCTS_FILE, JSON.stringify(filtered, null, 2), "utf-8");
   productsCache = { expiresAt: Date.now() + DATA_CACHE_TTL_MS, promise: Promise.resolve(filtered) };
   revalidatePath("/");
   revalidatePath("/catalog");
 
-  notifyIndexNow([
-    "https://xn--80aapko5acgl.xn--p1ai/",
-    "https://xn--80aapko5acgl.xn--p1ai/catalog"
-  ]);
+  revalidatePath("/sitemap.xml");
+  if (removed) await notifyIndexNow(await productIndexUrls([removed]));
 
   return { success: true };
 }
@@ -212,11 +211,8 @@ export async function savePageData(pageName: string, data: any) {
   revalidatePath("/");
   revalidatePath("/services");
 
-  const pageUrl = pageName === "home" ? "" : `/${pageName}`;
-  notifyIndexNow([
-    `https://xn--80aapko5acgl.xn--p1ai${pageUrl}`,
-    "https://xn--80aapko5acgl.xn--p1ai/"
-  ]);
+  const pageRoutes: Record<string, string[]> = {home:["/"],about:["/about"],contacts:["/contacts"],services:["/services","/services/verification","/services/gosreestr","/services/repair"],header:["/"],footer:["/"]};
+  await notifyIndexNow((pageRoutes[pageName] || []).map(p => "https://xn--80aapko5acgl.xn--p1ai" + p));
 
   return { success: true };
 }
@@ -542,35 +538,32 @@ export async function suggestParty(query: string) {
   }
 }
 
-export async function notifyIndexNow(urls: string[]) {
+async function productIndexUrls(products: any[]): Promise<string[]> {
+  const origin = "https://xn--80aapko5acgl.xn--p1ai";
+  let categories: any[] = [];
+  try { categories = JSON.parse(await fs.readFile(path.join(process.cwd(),"src/data/categories.json"),"utf8")); } catch { }
+  const urls = new Set([origin + "/catalog"]);
+  for (const product of products.filter(Boolean)) {
+    const category = product.categoryId || product.category;
+    const id = typeof category === "string" ? category : category?.id || category?.uid || category?.documentId;
+    const segments = id ? getCanonicalCategoryPath(String(id),categories).split("/").filter(Boolean) : [];
+    for (let i=1;i<=segments.length;i++) urls.add(origin + "/catalog/" + segments.slice(0,i).join("/"));
+    if (product.id) urls.add(origin + "/catalog/" + [...segments,canonicalCatalogSegment(String(product.id))].map(encodeURIComponent).join("/"));
+  }
+  return [...urls];
+}
+
+async function notifyIndexNow(urls: string[]) {
+  if (process.env.NODE_ENV !== "production" || !urls.length) return;
   const host = "xn--80aapko5acgl.xn--p1ai";
   const key = "8d22dfb7f94d4d1685e13cbfe4b26715";
-  const keyLocation = `https://${host}/${key}.txt`;
-
-  const payload = {
-    host,
-    key,
-    keyLocation,
-    urlList: urls
-  };
-
-  const endpoints = [
-    "https://yandex.com/indexnow",
-    "https://www.bing.com/indexnow"
-  ];
-
-  for (const endpoint of endpoints) {
-    try {
-      const res = await fetch(endpoint, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json; charset=utf-8"
-        },
-        body: JSON.stringify(payload)
-      });
-      console.log(`IndexNow status for ${endpoint}: ${res.status}`);
-    } catch (err) {
-      console.error(`IndexNow fetch error for ${endpoint}:`, err);
-    }
-  }
+  try {
+    const res = await fetch("https://api.indexnow.org/indexnow", {
+      method:"POST", headers:{"Content-Type":"application/json; charset=utf-8"},
+      body:JSON.stringify({host,key,keyLocation:`https://${host}/${key}.txt`,urlList:[...new Set(urls)]}),
+      signal:AbortSignal.timeout(8000)
+    });
+    console.log("IndexNow status:",res.status);
+    if (![200,202].includes(res.status)) console.warn("IndexNow notification not accepted");
+  } catch (err) { console.warn("IndexNow notification failed:",err); }
 }

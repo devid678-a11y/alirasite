@@ -174,3 +174,11 @@ jobs:
             restore_previous
             exit 1
           fi
+
+      - name: Notify IndexNow after successful deployment
+        continue-on-error: true
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+        run: |
+          ssh -i ~/.ssh/alira_deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes "$DEPLOY_USER@$DEPLOY_HOST" 'cd /var/www/alira && node scripts/indexnow-deploy.mjs'

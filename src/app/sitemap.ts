@@ -6,6 +6,7 @@ import fs from "fs/promises";
 import path from "path";
 
 const getCategoryPath = getCanonicalCategoryPath;
+export const dynamic = "force-dynamic";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = "https://xn--80aapko5acgl.xn--p1ai"; // алирасерт.рф
@@ -29,7 +30,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     "/request-quote"
   ].map((route) => ({
     url: `${baseUrl}${route}`,
-    lastModified: new Date(),
+
     changeFrequency: "daily" as const,
     priority: route === "" ? 1.0 : 0.8,
   }));
@@ -48,7 +49,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     const catPath = getCategoryPath(cat.id, categories);
     return {
       url: `${baseUrl}/catalog/${catPath}`,
-      lastModified: new Date(),
+
       changeFrequency: "weekly" as const,
       priority: 0.8,
     };
@@ -66,7 +67,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       
       return {
         url: `${baseUrl}/catalog/${productPath}`,
-        lastModified: new Date(),
+
         changeFrequency: "weekly" as const,
         priority: 0.7,
       };
@@ -75,6 +76,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     console.error("Sitemap product fetch error:", err);
   }
 
-  return [...staticRoutes, ...categoryRoutes, ...productRoutes];
+  return [...new Map([...staticRoutes, ...categoryRoutes, ...productRoutes].map(route => [route.url, route])).values()];
 }
 
