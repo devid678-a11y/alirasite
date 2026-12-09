@@ -60,6 +60,36 @@ function RegistrySearchContent() {
   const [arshinSortDirection, setArshinSortDirection] = useState<"asc" | "desc">("desc");
   const [expandedRecordId, setExpandedRecordId] = useState<string | null>(null);
   const [ownerDetails, setOwnerDetails] = useState<Record<string, string>>({});
+  const [pdfBusy, setPdfBusy] = useState<string | null>(null);
+  const [pdfError, setPdfError] = useState<string | null>(null);
+  const downloadVerificationPdf = async (item: ArshinVerificationRecord) => {
+    setPdfBusy(item.id);
+    setPdfError(null);
+    try {
+      let owner = item.owner;
+      if (!owner) {
+        try {
+          const response = await fetch(`/api/registry/owner?id=${encodeURIComponent(item.id)}`);
+          if (response.ok) owner = (await response.json()).owner || "";
+        } catch { /* Optional data may be unavailable. */ }
+      }
+      const moduleUrl = "/registry-pdf.js?v=1";
+      const { makeRegistryPdf } = await import(/* webpackIgnore: true */ moduleUrl);
+      const blob = await makeRegistryPdf(item, owner);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `ALIRA-${item.id}.pdf`;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+    } catch (error) {
+      console.error(error);
+      setPdfError(item.id);
+    } finally { setPdfBusy(null); }
+  };
+
   useEffect(() => {
     if (!expandedRecordId) return;
     const id = expandedRecordId;
@@ -811,7 +841,11 @@ function RegistrySearchContent() {
                                   {renderArshinDetailSection("Дополнительные сведения", [
                                     ["Дополнительная информация", item.additionalInfo],
                                   ])}
-                                  <a className={styles.arshinRecordLink} href={item.url} target="_blank" rel="noopener noreferrer">Полная запись в ФГИС «АРШИН»</a>
+                                  <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 16 }}>
+                                    <button type="button" className={styles.btnDetail} disabled={pdfBusy !== null} onClick={() => void downloadVerificationPdf(item)}><Download size={18} aria-hidden="true" /> {pdfBusy === item.id ? "Формирование…" : "Скачать PDF"}</button>
+                                    <a className={styles.arshinRecordLink} href={item.url} target="_blank" rel="noopener noreferrer">Полная запись в ФГИС «АРШИН»</a>
+                                    {pdfError === item.id && <span role="alert">Не удалось сформировать PDF. Попробуйте ещё раз.</span>}
+                                  </div>
                                 </div>
                               </td>
                             </tr>
