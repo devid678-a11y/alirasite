@@ -238,14 +238,21 @@ function orders(){
 const normalize = text => String(text ?? "").toLowerCase().replace(/ё/g,"е").replace(/[№._-]+/g," ").replace(/\s+/g," ").trim();
 
 function headerMapping(row){
- const rules={registry:/(?:госреестр|государственн.{0,15}реестр|грси|регистрационн.{0,20}(?:номер|тип|си)|рег.{0,10}номер.{0,10}(?:си|типа)|mit number)/i,serial:/(?:заводск|серийн|зав\s*(?:номер|n|no|$)|serial|s\s*\/\s*n)/i,name:/(?:наименован|название|средств.{0,8}измерен|прибор|instrument name)/i,model:/(?:модификац|модель|марка|тип|model|type)/i};
+ const rules={
+ registry:[/(?:госреестр|государственн.{0,15}реестр|грси|аршин|mit number|type approval number)/i,/(?:регистрационн.{0,20}(?:номер|тип|си)|рег.{0,10}номер.{0,10}(?:си|типа)|номер.{0,12}реестр|номер типа си)/i],
+ serial:[/(?:заводск|серийн|зав\s*(?:номер|n|no|$)|serial|s\s*\/\s*n|сер\s*номер)/i,/(?:номер|no|n|id)\s*(?:прибора|си|изделия|оборудования|экземпляра|device|instrument)|(?:прибор|изделие|экземпляр)\s*(?:номер|no|n)$/i],
+ name:[/(?:наименован|название|instrument name|device name|equipment name)/i,/^(?:средств.{0,8}измерен|приборы?|си|оборудование|изделие|instrument|device|equipment)$/i],
+ model:[/(?:модификац|модель|марка|model|type|исполнение|обозначение)/i,/^тип(?:\s+(?:прибора|си|оборудования|средства измерений))?$/i]
+ };
  const out=Object.fromEntries(importFields.map(([key])=>[key,""])),used=new Set();
+ const excluded=/(?:инвентар|инв\s*(?:номер|n|no|$)|учетн|контрольн|порядков|номер\s*(?:строки|заявки|свидетельства|протокола|паспорта)|asset\s*(?:id|number)|inventory)/i;
  for(const key of ["registry","serial","name","model"]){
   const [,label,aliases]=importFields.find(f=>f[0]===key);const exact=[label,...aliases].map(normalize);
   let best=-1,score=0;
   for(const [index,value] of Array.from(row).entries()){
-   if(used.has(index))continue;const title=normalize(value);if(!title||title.length>180)continue;
-   const rank=exact.includes(title)?3:rules[key].test(title)?2:0;if(rank>score){best=index;score=rank;}
+   if(used.has(index))continue;const title=normalize(value);if(!title||title.length>180||excluded.test(title))continue;
+   if((key==="name"||key==="model")&&/(?:номер|серийн|заводск|госреестр|грси|регистрационн|дата|поверк|serial)/i.test(title)&&!/^наименован/.test(title))continue;
+   const rank=exact.includes(title)?4:rules[key][0].test(title)?3:rules[key][1].test(title)?2:0;if(rank>score){best=index;score=rank;}
   }
   if(best>=0){out[key]=best;used.add(best);}
  }
