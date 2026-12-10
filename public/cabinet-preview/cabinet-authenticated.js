@@ -400,7 +400,7 @@ function requestForm(i) {
   modal("Заявка на поверку",
     field("contact","Телефон или email",state.settings.email,true)+
     `<label>Комментарий<textarea name="comment" rows="3"></textarea></label><strong>Список приборов</strong>
-    <div>${active().map(d=>`<label class="check"><input type="checkbox" name="instrumentId" value="${esc(d.id)}" ${(i?i.id===d.id:selected.has(d.id))?"checked":""}>${esc(d.name)} · ${esc(d.serial)}</label>`).join("")}</div><div id="items"></div><p>${button("add-row","Добавить прибор")}</p>`,"request","Сохранить заявку");
+    <div>${active().map(d=>`<label class="check"><input type="checkbox" name="instrumentId" value="${esc(d.id)}" ${(i?i.id===d.id:selected.has(d.id))?"checked":""}>${esc(d.name)} · зав. № ${esc(d.serial||"—")} · Госреестр № ${esc(d.registry||"—")}</label>`).join("")}</div><div id="items"></div><p>${button("add-row","Добавить прибор")}</p>`,"request","Сохранить заявку");
 }
 function route() {
   const [page,arg] = location.hash.slice(1).split("/");
