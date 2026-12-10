@@ -201,9 +201,9 @@ function instruments() {
 }
 function details(i) {
   return heading(esc(i.name),esc([i.maker,i.model].filter(Boolean).join(" ")),newRequest)+
-    `<div class="panel"><div class="row"><strong>Следующая поверка: ${fmt(i.due)}</strong>${arshinLink(i.arshinUrl)}${badge(i)}</div></div>
+    `<div class="panel"><div class="row"><strong>Следующая поверка: ${fmt(i.due)}</strong>${arshinLink(i.arshinUrl)}${badge(i)}</div>${currentOrg()?.role!=="reader"?`<div class="tools" style="margin-top:12px">${button("check-instrument-arshin","Искать в Аршине",true)}</div>`:""}</div>
     <div class="grid">${importFields.slice(1).map(([key,label])=>`<div class="card"><small>${label}</small><br><strong>${esc(i[key])||"—"}</strong></div>`).join("")}</div>
-    <div class="tools">${currentOrg()?.role!=="reader"?button("check-instrument-arshin","Проверить в Аршине",true):""}${button("edit","Редактировать")}${button("clone","Копировать")}${button("archive",i.archived?"Вернуть из архива":"В архив")}</div>
+    <div class="tools">${button("edit","Редактировать")}${button("clone","Копировать")}${button("archive",i.archived?"Вернуть из архива":"В архив")}</div>
     <h2>История поверок</h2>${i.records.length ? i.records.map((r,index)=>`<article class="card"><div class="row"><strong>${fmt(r.date)}</strong><span>${esc(r.result||"Нет результата")}</span></div><p>${esc(r.provider||"")}</p><small>Свидетельство: ${esc(r.certificate)||"—"} · Следующая поверка: ${fmt(r.due)}</small></article>`).join("") : empty("Записей о поверке пока нет.")}`;
 }
 function schedule() {
@@ -604,7 +604,7 @@ document.addEventListener("click",event=>{
         if(result.status==="found"){await loadScope();notify(result.unsuitable?"Найдена запись: прибор непригоден.":"Сведения о поверке обновлены.");}
         else notify(({missing:"Запись в Аршине не найдена.",ambiguous:"Найдено несколько записей. Уточните номера.",invalid:"Проверьте номер Госреестра и заводской номер.",unavailable:"Аршин временно недоступен. Повторите позже.",busy:"Аршин занят. Повторите через несколько секунд.",older:"В кабинете уже есть более свежая поверка."})[result.status]||"Не удалось проверить прибор.");
       }catch(error){notify(error.message);}
-      finally{target.disabled=false;target.textContent="Проверить в Аршине";}
+      finally{target.disabled=false;target.textContent="Искать в Аршине";}
     },
     close:()=>$("dialog").close(), add:()=>instrumentForm(), edit:()=>instrumentForm(i,true),
     clone:()=>instrumentForm({...i,code:"",serial:"",due:""}), request:()=>requestForm(i),
