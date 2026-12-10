@@ -115,7 +115,7 @@ let filter = "", dueFilter = "all", sort = "name", month = new Date(now.getFullY
 let registerStatus = "all", compact = false, pageNumber = 0, pageSize = 25, sortDescending = false, scheduleWindow = "30";
 const selected = new Set(), hiddenColumns = new Set();
 const registerColumns = {name:"Название",model:"Тип",registry:"№ Госреестра",serial:"Заводской номер",status:"Статус",due:"Следующая поверка"};
-let imported, mapping, importError = "", fileVersion = 0;
+let imported, mapping, importError = "", fileVersion = 0, aiPending=false, aiMessage="";
 let noticeTimer;
 
 function notify(message) {
@@ -251,7 +251,7 @@ function rowsForImport() {
   });
 }
 async function checkArshin() {
-  if(lookup || !imported) return;
+  if(lookup || aiPending || !imported) return;
   const rows = rowsForImport().filter(r=>!r.error);
   const controller = new AbortController();
   lookup = controller;
@@ -274,6 +274,7 @@ async function checkArshin() {
 }
 function importReview() {
   if(!imported) return "";
+  if(aiPending)return `<p role="status">ИИ сопоставляет столбцы. Можно изменить поля вручную.</p>`;
   if(lookup) return `<p role="status">Идёт поиск в «Аршине» · ${button("cancel-arshin","Отменить")}</p>`;
   const rows = rowsForImport(), valid = rows.filter(r=>!r.error);
   const checked = valid.every(r=>r.result);
@@ -285,12 +286,34 @@ function importReview() {
     <div class="tools">${valid.length?button("check-arshin",checked?"Повторить поиск в Аршине":"Найти поверки в Аршине",!checked):""}
     ${valid.length&&checked?button("commit-import",`Импортировать (${valid.length})`,true):""}</div>`;
 }
+async function recognizeImportColumns(){
+  if(!imported||aiPending||lookup)return;
+  const version=fileVersion, scope=clientId, snapshot={...mapping};
+  const headers=Array.from(imported.rows[0],value=>String(value??"").slice(0,100));
+  if(headers.length>100){aiMessage="Слишком много столбцов для AI. Сопоставьте вручную.";render();return;}
+  aiPending=true;aiMessage="ИИ распознаёт заголовки…";
+  if(location.hash==="#import")render();
+  try{
+    const result=await portal("map_import_columns",{headers},{clientId:scope});
+    if(version!==fileVersion||scope!==clientId||!imported)return;
+    const used=new Set(Object.values(mapping).filter(Number.isInteger));
+    let found=0;
+    for(const [key] of importFields){
+      const index=result.mapping?.[key];
+      if(snapshot[key]!==mapping[key]||mapping[key]!==""||!Number.isInteger(index)||index<0||index>=headers.length||used.has(index))continue;
+      mapping[key]=index;used.add(index);found++;
+    }
+    arshin.clear();
+    aiMessage=found?"ИИ сопоставил дополнительные столбцы: "+found+". Проверьте результат.":"ИИ не нашёл дополнительных соответствий. Проверьте поля вручную.";
+  }catch(error){if(version===fileVersion&&scope===clientId)aiMessage="ИИ временно недоступен. Можно сопоставить столбцы вручную.";}
+  finally{if(version===fileVersion&&scope===clientId){aiPending=false;if(location.hash==="#import")render();}}
+}
 function importScreen() {
   return heading("Импорт приборов","Загрузите существующий реестр из Excel или CSV.",button("sample","Скачать пример CSV"))+
     `<section class="panel drop" id="drop"><h2>Выберите или перетащите файл</h2><p class="muted">XLSX или CSV, до 10 МБ. Первая строка — заголовки. Из XLSX читается первый лист.</p>
     <input type="file" id="importFile" accept=".xlsx,.csv" aria-label="Файл реестра"></section>
     ${importError?`<p role="alert" class="panel late">${esc(importError)}</p>`:""}
-    ${imported?`<section class="panel"><h2>Сопоставление столбцов</h2><p>${esc(imported.name)}</p><div class="grid">
+    ${imported?`<section class="panel"><div class="row"><h2>Сопоставление столбцов</h2>${aiPending?'<span class="muted" role="status">Распознавание ИИ…</span>':button("recognize-import","Распознать столбцы с ИИ")}</div><p>${esc(imported.name)}</p><p class="muted" role="status">${esc(aiMessage||"ИИ анализирует только названия столбцов. Перед импортом проверьте соответствия.")}</p><div class="grid">
     ${importFields.map(([key,label])=>`<label>${label}${key!=="model"?" *":""}<select data-map="${key}"><option value="">Пропустить</option>
     ${Array.from(imported.rows[0],(title,index)=>`<option value="${index}" ${mapping[key]===index?"selected":""}>${esc(title||"Столбец "+(index+1))}</option>`).join("")}</select></label>`).join("")}</div></section>
     <section class="panel"><h2>Предпросмотр</h2><div id="review">${importReview()}</div></section>`:""}`;
@@ -302,6 +325,7 @@ async function selectFile(file) {
   arshin.clear();
   const version = ++fileVersion;
   imported = undefined;
+  aiPending=false;aiMessage="";
   importError = "";
   try {
     const result = await readRegister(file);
@@ -317,10 +341,11 @@ async function selectFile(file) {
     importError = error instanceof RangeError ? "Не удалось прочитать файл. Проверьте его формат." : error.message;
   }
   if(location.hash==="#import") render();
+  if(version===fileVersion&&imported&&Object.values(mapping).some(value=>value===""))void recognizeImportColumns();
 }
 async function commitImport() {
   const valid = rowsForImport().filter(r=>!r.error);
-  if(lookup || !valid.length || valid.some(r=>!r.result)) return;
+  if(lookup || aiPending || !valid.length || valid.some(r=>!r.result)) return;
   try{await portal('instrument_add',{items:valid.map(r=>r.item)},{clientId});await loadScope();}catch(error){notify(error.message);return;}
 
   imported = undefined;
@@ -475,6 +500,7 @@ document.addEventListener("click",event=>{
     "remove-row":()=>target.closest(".line-item").remove(),
     "prev-month":()=>{month.setMonth(month.getMonth()-1);render();}, "next-month":()=>{month.setMonth(month.getMonth()+1);render();},
     "commit-import":commitImport,
+    "recognize-import":recognizeImportColumns,
     "check-arshin":checkArshin,
     "cancel-arshin":()=>{lookup?.abort();lookup=null;$("review").innerHTML=importReview();},
     compact:()=>{compact=!compact;refreshRegister();},
