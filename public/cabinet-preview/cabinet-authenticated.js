@@ -67,11 +67,13 @@ function authLayout(step,title,subtitle,body){
 function loginScreen(error='',register=false){
   clearScope();onboarding=false;joinLink='';
   const params=new URLSearchParams(location.hash.slice(1));const token=params.get('invite');const legacy=token&&!params.has('join');
-  authLayout(0,token?'Присоединиться к организации':register?'Создать аккаунт':'Войти в личный кабинет','Управляйте приборами и сроками поверки в одном месте.',`<form id="portal-login" class="panel">${legacy?'':field('login','Логин','',true)}${field('password','Пароль','',true,'password')}${register||token?'<small>Не менее 12 символов. Подтверждение не требуется.</small>':''}<button class="primary">${register||token?'Создать аккаунт':'Войти'}</button><p role="alert">${esc(error)}</p>${token?'':`<button type="button" id="auth-switch">${register?'Уже есть аккаунт? Войти':'Нет аккаунта? Зарегистрироваться'}</button>`}</form>`);
+  authLayout(0,token?'Присоединиться к организации':register?'Создать аккаунт':'Войти в личный кабинет','Управляйте приборами и сроками поверки в одном месте.',`<form id="portal-login" class="panel">${legacy?'':field('login','Логин','',true)}${field('password','Пароль','',true,'password')}${register||token?'<small>Логин: от 3 латинских букв или цифр (можно email). Пароль: не менее 12 символов. Подтверждение не требуется.</small>':''}<button class="primary">${register||token?'Создать аккаунт':'Войти'}</button><p role="alert">${esc(error)}</p>${token?'':`<button type="button" id="auth-switch">${register?'Уже есть аккаунт? Войти':'Нет аккаунта? Зарегистрироваться'}</button>`}</form>`);
   if($('auth-switch'))$('auth-switch').onclick=()=>loginScreen('',!register);
   $('portal-login').onsubmit=async event=>{
-    event.preventDefault();const values=Object.fromEntries(new FormData(event.target));
-    try{await portal(token?(legacy?'accept':'join'):register?'register':'login',token?{...values,token}:values);history.replaceState(null,'',location.pathname+'#instruments');await initPortal();}catch(error){loginScreen(error.status===400?'Проверьте логин, пароль или срок действия приглашения.':error.message,register);}
+    event.preventDefault();const form=event.target;const values=Object.fromEntries(new FormData(form));const alert=form.querySelector('[role="alert"]');
+    if(register||token){if(new TextEncoder().encode(values.password).length<12||new TextEncoder().encode(values.password).length>72){alert.textContent='Пароль должен содержать не менее 12 символов и не более 72 байт.';return;}if(!legacy&&!/^[a-z0-9_.-]{3,64}$/i.test(values.login.trim())&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.login.trim())){alert.textContent='Введите логин от 3 латинских букв, цифр или email.';return;}}
+    const submit=form.querySelector('button.primary');submit.disabled=true;
+    try{await portal(token?(legacy?'accept':'join'):register?'register':'login',token?{...values,token}:values);history.replaceState(null,'',location.pathname+'#instruments');await initPortal();}catch(error){alert.textContent=error.status===401?'Неверный логин или пароль.':error.status===429?'Слишком много попыток. Попробуйте через 15 минут.':error.message;submit.disabled=false;}
   };
 }
 function organizationSetup(){
