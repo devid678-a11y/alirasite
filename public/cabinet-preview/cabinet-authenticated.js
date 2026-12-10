@@ -269,13 +269,15 @@ function detectHeader(rows){
 }
 function setImportHeader(index){
  if(!imported)return;lookup?.abort();lookup=null;arshin.clear();fileVersion++;aiPending=false;aiMessage="";
- imported.headerIndex=index;mapping=headerMapping(imported.rows[index]);if(location.hash==="#import")render();
+ imported.headerIndex=index;imported.edits.clear();imported.removed.clear();mapping=headerMapping(imported.rows[index]);if(location.hash==="#import")render();
 }
 
 function rowsForImport() {
   const seen = new Set(state.instruments.filter(i=>i.registry&&i.serial).map(pair));
   return imported.rows.slice(imported.headerIndex+1).map((row,index)=>{
-    const item = Object.fromEntries(importFields.map(([key])=>[key,String(row[mapping[key]] ?? "").trim()]));
+    const line=index+imported.headerIndex+2;
+    if(imported.removed.has(line))return null;
+    const item = imported.edits.get(line) || Object.fromEntries(importFields.map(([key])=>[key,String(row[mapping[key]] ?? "").trim()]));
     const key = pair(item);
     let error = "";
     if(!item.name) error = "Нет наименования";
@@ -283,8 +285,8 @@ function rowsForImport() {
     else if(!item.serial || item.serial.length>100) error = "Проверьте заводской номер";
     else if(seen.has(key)) error = "Прибор уже в файле или реестре";
     if(!error) seen.add(key);
-    return {item,result:arshin.get(key),error,line:index+imported.headerIndex+2};
-  });
+    return {item,result:arshin.get(key),error,line};
+  }).filter(Boolean);
 }
 async function checkArshin() {
   if(lookup || aiPending || !imported) return;
@@ -308,15 +310,15 @@ async function checkArshin() {
 }
 function importReview() {
   if(!imported) return "";
-  if(aiPending)return `<p role="status">ИИ сопоставляет столбцы. Можно изменить поля вручную.</p>`;
+  if(aiPending)return `<p role="status">ИИ распознаёт столбцы…</p><progress aria-label="Распознавание столбцов" style="width:100%;height:12px;accent-color:#245a91"></progress>`;
   if(lookup) return `<p role="status">Идёт поиск в «Аршине» · ${button("cancel-arshin","Отменить")}</p>`;
   const rows = rowsForImport(), valid = rows.filter(r=>!r.error);
   const checked = valid.every(r=>r.result);
   const labels = {missing:"Не найдено",unavailable:"Аршин недоступен",ambiguous:"Несколько записей",invalid:"Проверьте номера"};
   return `<p>${valid.length} к импорту · ${rows.length-valid.length} с ошибками</p>
-    <div class="scroll"><table><thead><tr><th>Строка</th>${importFields.map(([,label])=>`<th>${label}</th>`).join("")}<th>Дата следующей поверки</th><th>Аршин</th></tr></thead>
-    <tbody>${rows.slice(0,10).map(({item,result,error,line})=>`<tr><td>${line}</td>${importFields.map(([key])=>`<td>${esc(item[key])}</td>`).join("")}<td>${fmt(result?.due)}</td><td>${error||(result?.status==="found"?(result.unsuitable?"Непригоден · ":"")+arshinLink(result.url):labels[result?.status]||"Ожидает поиска")}</td></tr>`).join("")}</tbody></table></div>
-    <p class="muted">Показано до 10 строк. Дата берётся из поля «Действительна до». Если её получить не удалось, поле останется пустым.</p>
+    <div class="scroll"><table><thead><tr><th>Строка</th>${importFields.map(([,label])=>`<th>${label}</th>`).join("")}<th>Дата следующей поверки</th><th>Аршин</th><th aria-label="Действия"></th></tr></thead>
+    <tbody>${rows.map(({item,result,error,line})=>`<tr><td>${line}</td>${importFields.map(([key])=>`<td>${esc(item[key])}</td>`).join("")}<td>${fmt(result?.due)}</td><td>${error||(result?.status==="found"?(result.unsuitable?"Непригоден · ":"")+arshinLink(result.url):labels[result?.status]||"Ожидает поиска")}</td><td style="white-space:nowrap"><button type="button" data-action="edit-import-row/${line}" aria-label="Редактировать строку ${line}" title="Редактировать" style="padding:6px;min-width:32px">✎</button> <button type="button" data-action="remove-import-row/${line}" aria-label="Исключить строку ${line}" title="Исключить из импорта" style="padding:6px;min-width:32px">×</button></td></tr>`).join("")}</tbody></table></div>
+    <p class="muted">Дата берётся из поля «Действительна до». Если её получить не удалось, поле останется пустым.</p>
     <div class="tools">${valid.length?button("check-arshin",checked?"Повторить поиск в Аршине":"Найти поверки в Аршине",!checked):""}
     ${valid.length&&checked?button("commit-import",`Импортировать (${valid.length})`,true):""}</div>`;
 }
@@ -347,10 +349,10 @@ function importScreen() {
     `<section class="panel drop" id="drop"><h2>Выберите или перетащите файл</h2><p class="muted">XLSX или CSV, до 10 МБ. Заголовки определяются автоматически. Из XLSX читается первый лист.</p>
     <input type="file" id="importFile" accept=".xlsx,.csv" aria-label="Файл реестра"></section>
     ${importError?`<p role="alert" class="panel late">${esc(importError)}</p>`:""}
-    ${imported?`<section class="panel"><div class="row"><h2>Сопоставление столбцов</h2>${aiPending?'<span class="muted" role="status">Распознавание ИИ…</span>':button("recognize-import","Распознать столбцы с ИИ")}</div><p>${esc(imported.name)}</p><label>Строка заголовков<select id="importHeader">${imported.rows.slice(0,40).map((row,index)=>`<option value="${index}" ${index===imported.headerIndex?"selected":""}>${index+1} · ${esc(Array.from(row).filter(Boolean).join(" | ").slice(0,160))}</option>`).join("")}</select></label><p class="muted" role="status">${esc(aiMessage||"ИИ анализирует только названия столбцов. Перед импортом проверьте соответствия.")}</p><div class="grid">
+    ${imported?`${!aiPending&&["name","registry","serial"].some(key=>mapping[key]==="")?`<section class="panel"><div class="row"><h2>Сопоставление столбцов</h2>${aiPending?'<span class="muted" role="status">Распознавание ИИ…</span>':button("recognize-import","Распознать столбцы с ИИ")}</div><p>${esc(imported.name)}</p><label>Строка заголовков<select id="importHeader">${imported.rows.slice(0,40).map((row,index)=>`<option value="${index}" ${index===imported.headerIndex?"selected":""}>${index+1} · ${esc(Array.from(row).filter(Boolean).join(" | ").slice(0,160))}</option>`).join("")}</select></label><p class="muted" role="status">${esc(aiMessage||"ИИ анализирует только названия столбцов. Перед импортом проверьте соответствия.")}</p><div class="grid">
     ${importFields.map(([key,label])=>`<label>${label}${key!=="model"?" *":""}<select data-map="${key}"><option value="">Пропустить</option>
-    ${Array.from(imported.rows[imported.headerIndex],(title,index)=>`<option value="${index}" ${mapping[key]===index?"selected":""}>${esc(title||"Столбец "+(index+1))}</option>`).join("")}</select></label>`).join("")}</div></section>
-    <section class="panel"><h2>Предпросмотр</h2><div id="review">${importReview()}</div></section>`:""}`;
+    ${Array.from(imported.rows[imported.headerIndex],(title,index)=>`<option value="${index}" ${mapping[key]===index?"selected":""}>${esc(title||"Столбец "+(index+1))}</option>`).join("")}</select></label>`).join("")}</div></section>`:""}
+    <section class="panel"><h2>Предпросмотр</h2><p class="muted">${esc(imported.name)}</p><div id="review">${importReview()}</div></section>`:""}`;
 }
 async function selectFile(file) {
   if(!file) return;
@@ -364,7 +366,7 @@ async function selectFile(file) {
   try {
     const result = await readRegister(file);
     if(version!==fileVersion) return;
-    imported = {...result,name:file.name};
+    imported = {...result,name:file.name,edits:new Map(),removed:new Set()};
     imported.headerIndex=detectHeader(imported.rows);
     mapping=headerMapping(imported.rows[imported.headerIndex]);
   } catch(error) {
@@ -542,6 +544,8 @@ document.addEventListener("click",event=>{
     "prev-month":()=>{month.setMonth(month.getMonth()-1);render();}, "next-month":()=>{month.setMonth(month.getMonth()+1);render();},
     "commit-import":commitImport,
     "recognize-import":recognizeImportColumns,
+    "edit-import-row":()=>{if(!imported||lookup||aiPending)return;const row=rowsForImport().find(r=>r.line===Number(key));if(row)modal("Редактировать строку "+row.line,`<input type="hidden" name="line" value="${row.line}"><input type="hidden" name="version" value="${fileVersion}">`+importFields.map(([k,label])=>field(k,label,row.item[k])).join(""),"import-row");},
+    "remove-import-row":()=>{if(!imported||lookup||aiPending)return;imported.removed.add(Number(key));$("review").innerHTML=importReview();},
     "check-arshin":checkArshin,
     "cancel-arshin":()=>{lookup?.abort();lookup=null;$("review").innerHTML=importReview();},
     compact:()=>{compact=!compact;refreshRegister();},
@@ -565,6 +569,7 @@ document.addEventListener("submit",async event=>{
   const values = Object.fromEntries([...data].map(([key,value])=>[key,value.trim()]));
   const {arg} = route();
   if(!authenticated)return;
+  if(form==='import-row'){if(!imported||lookup||aiPending||Number(values.version)!==fileVersion)return;const row=rowsForImport().find(r=>r.line===Number(values.line));if(!row)return;const item=Object.fromEntries(importFields.map(([k])=>[k,values[k]||'']));if(pair(row.item)!==pair(item))arshin.delete(pair(item));imported.edits.set(row.line,item);$('dialog').close();$('review').innerHTML=importReview();return;}
   if(form==='settings'){try{await portal('finish_onboarding',{days:data.getAll('days').map(Number)},{clientId});await loadScope();notify('Настройки сохранены');}catch(e){notify(e.message);}return;}
   if(form==='add'||form==='edit'||form==='request'){
     try{
