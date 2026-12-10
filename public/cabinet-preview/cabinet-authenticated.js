@@ -203,8 +203,8 @@ function details(i) {
   return heading(esc(i.name),esc([i.maker,i.model].filter(Boolean).join(" ")),newRequest)+
     `<div class="panel"><div class="row"><strong>Следующая поверка: ${fmt(i.due)}</strong>${arshinLink(i.arshinUrl)}${badge(i)}</div></div>
     <div class="grid">${importFields.slice(1).map(([key,label])=>`<div class="card"><small>${label}</small><br><strong>${esc(i[key])||"—"}</strong></div>`).join("")}</div>
-    <div class="tools">${button("instrument-pdf","Скачать PDF",true)}${button("edit","Редактировать")}${button("clone","Копировать")}${button("archive",i.archived?"Вернуть из архива":"В архив")}</div>
-    <h2>История поверок</h2>${i.records.length ? i.records.map((r,index)=>`<article class="card"><div class="row"><strong>${fmt(r.date)}</strong><span>${esc(r.result||"Нет результата")}</span></div><p>${esc(r.provider||"")}</p><small>Свидетельство: ${esc(r.certificate)||"—"} · Следующая поверка: ${fmt(r.due)}</small><div class="tools">${button("instrument-pdf/"+index,"Скачать PDF по этой поверке")}</div></article>`).join("") : empty("Записей о поверке пока нет.")}`;
+    <div class="tools">${currentOrg()?.role!=="reader"?button("check-instrument-arshin","Проверить в Аршине",true):""}${button("edit","Редактировать")}${button("clone","Копировать")}${button("archive",i.archived?"Вернуть из архива":"В архив")}</div>
+    <h2>История поверок</h2>${i.records.length ? i.records.map((r,index)=>`<article class="card"><div class="row"><strong>${fmt(r.date)}</strong><span>${esc(r.result||"Нет результата")}</span></div><p>${esc(r.provider||"")}</p><small>Свидетельство: ${esc(r.certificate)||"—"} · Следующая поверка: ${fmt(r.due)}</small></article>`).join("") : empty("Записей о поверке пока нет.")}`;
 }
 function schedule() {
   const instruments = active();
@@ -491,7 +491,17 @@ document.addEventListener("click",event=>{
   const {arg} = route();
   const i = state.instruments.find(item=>item.id===arg);
   const actions = {
-    "instrument-pdf":()=>printInstrumentExtract(i,key===undefined?undefined:Number(key)),
+    "check-instrument-arshin":async()=>{
+      if(!i?.registry||!i?.serial){notify("Укажите номер Госреестра и заводской номер.");return;}
+      const scope=clientId;target.disabled=true;target.textContent="Проверяем в Аршине…";
+      try{
+        const result=await portal("instrument_check_arshin",{id:i.id},{clientId:scope});
+        if(scope!==clientId)return;
+        if(result.status==="found"){await loadScope();notify(result.unsuitable?"Найдена запись: прибор непригоден.":"Сведения о поверке обновлены.");}
+        else notify(({missing:"Запись в Аршине не найдена.",ambiguous:"Найдено несколько записей. Уточните номера.",invalid:"Проверьте номер Госреестра и заводской номер.",unavailable:"Аршин временно недоступен. Повторите позже.",older:"В кабинете уже есть более свежая поверка."})[result.status]||"Не удалось проверить прибор.");
+      }catch(error){notify(error.message);}
+      finally{target.disabled=false;target.textContent="Проверить в Аршине";}
+    },
     close:()=>$("dialog").close(), add:()=>instrumentForm(), edit:()=>instrumentForm(i,true),
     clone:()=>instrumentForm({...i,code:"",serial:"",due:""}), request:()=>requestForm(i),
     "add-row":()=>$("items").insertAdjacentHTML("beforeend",itemRow()),
