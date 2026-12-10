@@ -288,38 +288,55 @@ function rowsForImport() {
     return {item,result:arshin.get(key),error,line};
   }).filter(Boolean);
 }
+let arshinTimer;
+function scheduleArshin(){
+  clearTimeout(arshinTimer);
+  if(!imported||lookup||aiPending||location.hash!=="#import")return;
+  if(rowsForImport().some(r=>!r.error&&!r.result)) arshinTimer=setTimeout(checkArshin,250);
+}
 async function checkArshin() {
   if(lookup || aiPending || !imported) return;
-  const rows = rowsForImport().filter(r=>!r.error);
+  const rows = rowsForImport().filter(r=>!r.error&&!r.result);
+  if(!rows.length)return;
   const controller = new AbortController(), scope=clientId, version=fileVersion;
   lookup = controller;
   for(const [index,{item}] of rows.entries()){
     if(controller.signal.aborted||scope!==clientId||version!==fileVersion) return;
     const review = $("review");
-    if(review) review.innerHTML = `<p role="status">Проверено ${index} из ${rows.length} · ${button("cancel-arshin","Отменить")}</p>`;
+    if(review) review.innerHTML = `<p role="status">Поиск в Аршине: проверено ${index} из ${rows.length}</p><progress value="${index}" max="${rows.length}" style="width:100%;height:12px;accent-color:#245a91"></progress>`;
+    let result;
     try {
-      const result = await portal("arshin_lookup",{registry:item.registry,serial:item.serial},{clientId:scope});
-      if(!controller.signal.aborted&&scope===clientId&&version===fileVersion) arshin.set(pair(item),result);
-    } catch {
-      if(!controller.signal.aborted&&scope===clientId&&version===fileVersion) arshin.set(pair(item),{status:"unavailable"});
+      result=await portal("arshin_lookup",{registry:item.registry,serial:item.serial},{clientId:scope});
+      if(result.status==="busy"){
+        await new Promise(resolve=>setTimeout(resolve,3000));
+        if(controller.signal.aborted||scope!==clientId||version!==fileVersion)return;
+        result=await portal("arshin_lookup",{registry:item.registry,serial:item.serial},{clientId:scope});
+      }
+    } catch { result={status:"unavailable"}; }
+    if(controller.signal.aborted||scope!==clientId||version!==fileVersion)return;
+    arshin.set(pair(item),result);
+    if(["unavailable","busy"].includes(result.status)){
+      for(const row of rows.slice(index+1))arshin.set(pair(row.item),{status:"deferred"});
+      break;
     }
+    if(index<rows.length-1)await new Promise(resolve=>setTimeout(resolve,1200));
   }
-  if(controller.signal.aborted) return;
+  if(controller.signal.aborted||scope!==clientId||version!==fileVersion)return;
   lookup = null;
   if($("review")) $("review").innerHTML = importReview();
 }
 function importReview() {
   if(!imported) return "";
   if(aiPending)return `<p role="status">ИИ распознаёт столбцы…</p><progress aria-label="Распознавание столбцов" style="width:100%;height:12px;accent-color:#245a91"></progress>`;
-  if(lookup) return `<p role="status">Идёт поиск в «Аршине» · ${button("cancel-arshin","Отменить")}</p>`;
+  if(lookup) return `<p role="status">Идёт автоматический поиск в «Аршине»…</p><progress style="width:100%;height:12px;accent-color:#245a91"></progress>`;
   const rows = rowsForImport(), valid = rows.filter(r=>!r.error);
   const checked = valid.every(r=>r.result);
-  const labels = {missing:"Не найдено",unavailable:"Аршин недоступен",ambiguous:"Несколько записей",invalid:"Проверьте номера"};
+  const labels = {missing:"Не найдено",unavailable:"Аршин недоступен",ambiguous:"Несколько записей",invalid:"Проверьте номера",busy:"Аршин занят",deferred:"Проверка отложена"};
   return `<p>${valid.length} к импорту · ${rows.length-valid.length} с ошибками</p>
-    <div class="scroll"><table><thead><tr><th>Строка</th>${importFields.map(([,label])=>`<th>${label}</th>`).join("")}<th>Дата следующей поверки</th><th>Аршин</th><th aria-label="Действия"></th></tr></thead>
-    <tbody>${rows.map(({item,result,error,line})=>`<tr><td>${line}</td>${importFields.map(([key])=>`<td>${esc(item[key])}</td>`).join("")}<td>${fmt(result?.due)}</td><td>${error||(result?.status==="found"?(result.unsuitable?"Непригоден · ":"")+arshinLink(result.url):labels[result?.status]||"Ожидает поиска")}</td><td style="white-space:nowrap"><button type="button" data-action="edit-import-row/${line}" aria-label="Редактировать строку ${line}" title="Редактировать" style="padding:6px;min-width:32px">✎</button> <button type="button" data-action="remove-import-row/${line}" aria-label="Исключить строку ${line}" title="Исключить из импорта" style="padding:6px;min-width:32px">×</button></td></tr>`).join("")}</tbody></table></div>
+    <div class="scroll"><table><thead><tr><th>Строка</th>${importFields.map(([,label])=>`<th>${label}</th>`).join("")}<th>Последняя поверка</th><th>Действительна до</th><th>Аршин</th><th aria-label="Действия"></th></tr></thead>
+    <tbody>${rows.map(({item,result,error,line})=>`<tr><td>${line}</td>${importFields.map(([key])=>`<td>${esc(item[key])}</td>`).join("")}<td>${fmt(result?.date)}</td><td>${fmt(result?.due)}${result?.due&&result.due<today?'<br><small style="color:#a12929">Просрочена</small>':""}</td><td>${error||(result?.status==="found"?(result.unsuitable?"Непригоден · ":"")+arshinLink(result.url):labels[result?.status]||"Ожидает поиска")}</td><td style="white-space:nowrap"><button type="button" data-action="edit-import-row/${line}" aria-label="Редактировать строку ${line}" title="Редактировать" style="padding:6px;min-width:32px">✎</button> <button type="button" data-action="remove-import-row/${line}" aria-label="Исключить строку ${line}" title="Исключить из импорта" style="padding:6px;min-width:32px">×</button></td></tr>`).join("")}</tbody></table></div>
     <p class="muted">Дата берётся из поля «Действительна до». Если её получить не удалось, поле останется пустым.</p>
-    <div class="tools">${valid.length?button("check-arshin",checked?"Повторить поиск в Аршине":"Найти поверки в Аршине",!checked):""}
+    <div class="tools">
     ${valid.length&&checked?button("commit-import",`Импортировать (${valid.length})`,true):""}</div>`;
 }
 async function recognizeImportColumns(){
@@ -461,6 +478,7 @@ function render() {
   $('portal-exit').onclick=async()=>{try{await portal('logout',{});loginScreen();document.querySelector('.account').open=false;}catch(error){notify(error.message);}};
   $("content").innerHTML = ["instrument","log"].includes(page) ? i?(details(i)):empty("Прибор не найден.") : (screens[page]||instruments)();
   if(page==='settings')loadMembers();
+  if(page==="import")scheduleArshin();
   if(page==='import'&&onboarding){$('content').insertAdjacentHTML('afterbegin','<button id=\"setup-import-skip\">Пропустить импорт и продолжить</button>');$('setup-import-skip').onclick=setupReminders;}
   if(currentOrg()?.role==='reader')document.querySelectorAll('[data-action="add"],[data-action="edit"],[data-action="clone"],[data-action="request"],[data-action="archive"],a[href="#import"],form[data-form="settings"]').forEach(el=>el.hidden=true);
 }
@@ -534,7 +552,7 @@ document.addEventListener("click",event=>{
         const result=await portal("instrument_check_arshin",{id:i.id},{clientId:scope});
         if(scope!==clientId)return;
         if(result.status==="found"){await loadScope();notify(result.unsuitable?"Найдена запись: прибор непригоден.":"Сведения о поверке обновлены.");}
-        else notify(({missing:"Запись в Аршине не найдена.",ambiguous:"Найдено несколько записей. Уточните номера.",invalid:"Проверьте номер Госреестра и заводской номер.",unavailable:"Аршин временно недоступен. Повторите позже.",older:"В кабинете уже есть более свежая поверка."})[result.status]||"Не удалось проверить прибор.");
+        else notify(({missing:"Запись в Аршине не найдена.",ambiguous:"Найдено несколько записей. Уточните номера.",invalid:"Проверьте номер Госреестра и заводской номер.",unavailable:"Аршин временно недоступен. Повторите позже.",busy:"Аршин занят. Повторите через несколько секунд.",older:"В кабинете уже есть более свежая поверка."})[result.status]||"Не удалось проверить прибор.");
       }catch(error){notify(error.message);}
       finally{target.disabled=false;target.textContent="Проверить в Аршине";}
     },
@@ -570,7 +588,7 @@ document.addEventListener("submit",async event=>{
   const values = Object.fromEntries([...data].map(([key,value])=>[key,value.trim()]));
   const {arg} = route();
   if(!authenticated)return;
-  if(form==='import-row'){if(!imported||lookup||aiPending||Number(values.version)!==fileVersion)return;const row=rowsForImport().find(r=>r.line===Number(values.line));if(!row)return;const item=Object.fromEntries(importFields.map(([k])=>[k,values[k]||'']));if(pair(row.item)!==pair(item))arshin.delete(pair(item));imported.edits.set(row.line,item);$('dialog').close();$('review').innerHTML=importReview();return;}
+  if(form==='import-row'){if(!imported||lookup||aiPending||Number(values.version)!==fileVersion)return;const row=rowsForImport().find(r=>r.line===Number(values.line));if(!row)return;const item=Object.fromEntries(importFields.map(([k])=>[k,values[k]||'']));if(pair(row.item)!==pair(item))arshin.delete(pair(item));imported.edits.set(row.line,item);$('dialog').close();$('review').innerHTML=importReview();scheduleArshin();return;}
   if(form==='settings'){try{await portal('finish_onboarding',{days:data.getAll('days').map(Number)},{clientId});await loadScope();notify('Настройки сохранены');}catch(e){notify(e.message);}return;}
   if(form==='add'||form==='edit'||form==='request'){
     try{
@@ -634,7 +652,7 @@ document.addEventListener("change",event=>{
     lookup = null;
     arshin.clear();
     mapping[input.dataset.map]=input.value===""?"":Number(input.value);
-    $("review").innerHTML=importReview();
+    $("review").innerHTML=importReview();scheduleArshin();
   }
 });
 document.addEventListener("dragover",event=>{if(event.target.closest("#drop"))event.preventDefault();});
