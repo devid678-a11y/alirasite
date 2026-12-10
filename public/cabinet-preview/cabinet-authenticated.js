@@ -250,12 +250,13 @@ function headerMapping(row){
   const [,label,aliases]=importFields.find(f=>f[0]===key);const exact=[label,...aliases].map(normalize);
   let best=-1,score=0;
   for(const [index,value] of Array.from(row).entries()){
-   if(used.has(index))continue;const title=normalize(value);if(!title||title.length>180||excluded.test(title))continue;
+   if(used.has(index))continue;const title=normalize(value);if(!title||title.length>180||(excluded.test(title)&&!(key==="serial"&&/(?:заводск|серийн)/i.test(title)&&/инвентар/i.test(title))))continue;
    if((key==="name"||key==="model")&&/(?:номер|серийн|заводск|госреестр|грси|регистрационн|дата|поверк|serial)/i.test(title)&&!/^наименован/.test(title))continue;
    const rank=exact.includes(title)?4:rules[key][0].test(title)?3:rules[key][1].test(title)?2:0;if(rank>score){best=index;score=rank;}
   }
   if(best>=0){out[key]=best;used.add(best);}
  }
+ if(out.name===""&&out.model!==""){out.name=out.model;out.model="";}
  return out;
 }
 function detectHeader(rows){
@@ -269,15 +270,38 @@ function detectHeader(rows){
 }
 function setImportHeader(index){
  if(!imported)return;lookup?.abort();lookup=null;arshin.clear();fileVersion++;aiPending=false;aiMessage="";
- imported.headerIndex=index;imported.edits.clear();imported.removed.clear();mapping=headerMapping(imported.rows[index]);if(location.hash==="#import")render();
+ imported.headerIndex=index;imported.edits.clear();imported.removed.clear();imported.normalized.clear();imported.normalizedDone=false;mapping=headerMapping(imported.rows[index]);if(location.hash==="#import")render();
 }
 
+function cleanRegistry(value){
+ const found=[...new Set(String(value??"").match(/\d{1,10}\s*[-–—]\s*\d{2,4}/g)||[])].map(v=>v.replace(/\s/g,"").replace(/[–—]/g,"-"));
+ return found.length===1?found[0]:"";
+}
+function cleanSerial(value){
+ let s=String(value??"").trim();
+ const explicit=s.match(/(?:заводск[а-яё]*|зав\.?|серийн[а-яё]*|сер\.?|serial(?:\s+number)?|s\s*\/\s*n)\s*(?:(?:номер|№|no\.?|n)\s*)?[:№#\s]*([\p{L}\d][\p{L}\d._\/-]*)/iu);
+ if(explicit)s=explicit[1];
+ else{
+   if(/(?:инвентар|инв\.?\s*(?:№|номер)|уч[её]тн|inventory)/iu.test(s))return "";
+   s=s.replace(/^(?:(?:номер\s+(?:прибора|си|изделия)|номер|№|#)\s*[:№#\s]*)+/iu,"").trim();
+ }
+ s=s.replace(/[.,;:]+$/,"");
+ return /^(?=.*\d)[\p{L}\d][\p{L}\d._\/-]*$/u.test(s)?s:"";
+}
+function localItem(row){
+ const item=Object.fromEntries(importFields.map(([key])=>[key,String(row[mapping[key]]??"").trim()]));
+ item.registry=cleanRegistry(item.registry);item.serial=cleanSerial(item.serial);
+ if(!item.name&&item.model){item.name=item.model;item.model="";}
+ if(item.name&&item.model&&!/[а-яё]{3,}/i.test(item.name)&&/[а-яё]{3,}/i.test(item.model)&&/\d/.test(item.name))[item.name,item.model]=[item.model,item.name];
+ return item;
+}
 function rowsForImport() {
   const seen = new Set(state.instruments.filter(i=>i.registry&&i.serial).map(pair));
   return imported.rows.slice(imported.headerIndex+1).map((row,index)=>{
     const line=index+imported.headerIndex+2;
     if(imported.removed.has(line))return null;
-    const item = imported.edits.get(line) || Object.fromEntries(importFields.map(([key])=>[key,String(row[mapping[key]] ?? "").trim()]));
+    const item = {...localItem(row),...imported.normalized.get(line),...imported.edits.get(line)};
+    item.registry=cleanRegistry(item.registry);item.serial=cleanSerial(item.serial);
     const key = pair(item);
     let error = "";
     if(!item.name) error = "Нет наименования";
@@ -289,9 +313,35 @@ function rowsForImport() {
   }).filter(Boolean);
 }
 let arshinTimer;
+async function normalizeImportRows(){
+ if(!imported||aiPending||lookup||imported.normalizedDone)return;
+ imported.normalizedDone=true;
+ const version=fileVersion,scope=clientId,current=imported;
+ const candidates=rowsForImport().filter(r=>r.item.name&&r.item.name.length<=200&&r.item.model.length<=200&&!imported.edits.has(r.line));
+ const unique=new Map();
+ for(const r of candidates){const key=JSON.stringify([r.item.name,r.item.model]);if(!unique.has(key))unique.set(key,{name:r.item.name,model:r.item.model,lines:[]});unique.get(key).lines.push(r.line);}
+ const items=[...unique.values()];
+ if(!items.length){scheduleArshin();return;}
+ aiPending=true;aiMessage="ИИ уточняет названия и модели…";
+ if(location.hash==="#import")render();
+ try{
+   for(let i=0;i<items.length;i+=20){
+     if(version!==fileVersion||scope!==clientId||imported!==current)return;
+     const batch=items.slice(i,i+20);
+     const result=await portal("normalize_import_rows",{rows:batch.map(({name,model})=>({name:name.slice(0,200),model:model.slice(0,200)}))},{clientId:scope});
+     if(version!==fileVersion||scope!==clientId||imported!==current)return;
+     for(let j=0;j<batch.length;j++){
+       const r=result.rows?.[j];if(!r?.name)continue;
+       for(const line of batch[j].lines)current.normalized.set(line,{name:r.name,model:r.model||""});
+     }
+   }
+ }catch{aiMessage="ИИ не смог уточнить все названия. Проверьте предпросмотр.";}
+ finally{if(version===fileVersion&&scope===clientId&&imported===current){aiPending=false;if(location.hash==="#import")render();}}
+}
 function scheduleArshin(){
   clearTimeout(arshinTimer);
   if(!imported||lookup||aiPending||location.hash!=="#import")return;
+  if(!imported.normalizedDone&&mapping.name!==""&&mapping.registry!==""&&mapping.serial!==""){arshinTimer=setTimeout(normalizeImportRows,250);return;}
   if(rowsForImport().some(r=>!r.error&&!r.result)) arshinTimer=setTimeout(checkArshin,250);
 }
 async function checkArshin() {
@@ -327,12 +377,12 @@ async function checkArshin() {
 }
 function importReview() {
   if(!imported) return "";
-  if(aiPending)return `<p role="status">ИИ распознаёт столбцы…</p><progress aria-label="Распознавание столбцов" style="width:100%;height:12px;accent-color:#245a91"></progress>`;
+  if(aiPending)return `<p role="status">${esc(aiMessage||"ИИ распознаёт документ…")}</p><progress aria-label="Распознавание столбцов" style="width:100%;height:12px;accent-color:#245a91"></progress>`;
   if(lookup) return `<p role="status">Идёт автоматический поиск в «Аршине»…</p><progress style="width:100%;height:12px;accent-color:#245a91"></progress>`;
   const rows = rowsForImport(), valid = rows.filter(r=>!r.error);
   const checked = valid.every(r=>r.result);
   const labels = {missing:"Не найдено",unavailable:"Аршин недоступен",ambiguous:"Несколько записей",invalid:"Проверьте номера",busy:"Аршин занят",deferred:"Проверка отложена"};
-  return `<p>${valid.length} к импорту · ${rows.length-valid.length} с ошибками</p>
+  return `<p>${valid.length} к импорту · ${rows.length-valid.length} с ошибками</p>${aiMessage.startsWith("ИИ не смог")?`<p class="muted">${esc(aiMessage)}</p>`:""}
     <div class="scroll"><table><thead><tr><th>Строка</th>${importFields.map(([,label])=>`<th>${label}</th>`).join("")}<th>Последняя поверка</th><th>Действительна до</th><th>Аршин</th><th aria-label="Действия"></th></tr></thead>
     <tbody>${rows.map(({item,result,error,line})=>`<tr><td>${line}</td>${importFields.map(([key])=>`<td>${esc(item[key])}</td>`).join("")}<td>${fmt(result?.date)}</td><td>${fmt(result?.due)}${result?.due&&result.due<today?'<br><small style="color:#a12929">Просрочена</small>':""}</td><td>${error||(result?.status==="found"?(result.unsuitable?"Непригоден · ":"")+arshinLink(result.url):labels[result?.status]||"Ожидает поиска")}</td><td style="white-space:nowrap"><button type="button" data-action="edit-import-row/${line}" aria-label="Редактировать строку ${line}" title="Редактировать" style="padding:6px;min-width:32px">✎</button> <button type="button" data-action="remove-import-row/${line}" aria-label="Исключить строку ${line}" title="Исключить из импорта" style="padding:6px;min-width:32px">×</button></td></tr>`).join("")}</tbody></table></div>
     <p class="muted">Дата берётся из поля «Действительна до». Если её получить не удалось, поле останется пустым.</p>
@@ -384,7 +434,7 @@ async function selectFile(file) {
     const drop=$("drop");if(drop)drop.insertAdjacentHTML("beforeend",`<p role="status">Читаем документ…</p><progress aria-label="Чтение документа" style="width:100%;height:12px;accent-color:#245a91"></progress>`);
     const result = await readRegister(file);
     if(version!==fileVersion) return;
-    imported = {...result,name:file.name,edits:new Map(),removed:new Set()};
+    imported = {...result,name:file.name,edits:new Map(),removed:new Set(),normalized:new Map(),normalizedDone:false};
     imported.headerIndex=detectHeader(imported.rows);
     mapping=headerMapping(imported.rows[imported.headerIndex]);
   } catch(error) {
@@ -588,7 +638,7 @@ document.addEventListener("submit",async event=>{
   const values = Object.fromEntries([...data].map(([key,value])=>[key,value.trim()]));
   const {arg} = route();
   if(!authenticated)return;
-  if(form==='import-row'){if(!imported||lookup||aiPending||Number(values.version)!==fileVersion)return;const row=rowsForImport().find(r=>r.line===Number(values.line));if(!row)return;const item=Object.fromEntries(importFields.map(([k])=>[k,values[k]||'']));if(pair(row.item)!==pair(item))arshin.delete(pair(item));imported.edits.set(row.line,item);$('dialog').close();$('review').innerHTML=importReview();scheduleArshin();return;}
+  if(form==='import-row'){if(!imported||lookup||aiPending||Number(values.version)!==fileVersion)return;const row=rowsForImport().find(r=>r.line===Number(values.line));if(!row)return;const item=Object.fromEntries(importFields.map(([k])=>[k,values[k]||'']));item.serial=cleanSerial(item.serial);item.registry=cleanRegistry(item.registry);if(pair(row.item)!==pair(item))arshin.delete(pair(item));imported.edits.set(row.line,item);$('dialog').close();$('review').innerHTML=importReview();scheduleArshin();return;}
   if(form==='settings'){try{await portal('finish_onboarding',{days:data.getAll('days').map(Number)},{clientId});await loadScope();notify('Настройки сохранены');}catch(e){notify(e.message);}return;}
   if(form==='add'||form==='edit'||form==='request'){
     try{
@@ -651,7 +701,7 @@ document.addEventListener("change",event=>{
     lookup?.abort();
     lookup = null;
     arshin.clear();
-    mapping[input.dataset.map]=input.value===""?"":Number(input.value);
+    mapping[input.dataset.map]=input.value===""?"":Number(input.value);imported.normalized.clear();imported.normalizedDone=false;
     $("review").innerHTML=importReview();scheduleArshin();
   }
 });
