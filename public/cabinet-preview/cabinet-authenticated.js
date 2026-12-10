@@ -236,9 +236,38 @@ function orders(){
 }
 
 const normalize = text => String(text ?? "").toLowerCase().replace(/ё/g,"е").replace(/[№._-]+/g," ").replace(/\s+/g," ").trim();
+
+function headerMapping(row){
+ const rules={registry:/(?:госреестр|государственн.{0,15}реестр|грси|регистрационн.{0,20}(?:номер|тип|си)|рег.{0,10}номер.{0,10}(?:си|типа)|mit number)/i,serial:/(?:заводск|серийн|зав\s*(?:номер|n|no|$)|serial|s\s*\/\s*n)/i,name:/(?:наименован|название|средств.{0,8}измерен|прибор|instrument name)/i,model:/(?:модификац|модель|марка|тип|model|type)/i};
+ const out=Object.fromEntries(importFields.map(([key])=>[key,""])),used=new Set();
+ for(const key of ["registry","serial","name","model"]){
+  const [,label,aliases]=importFields.find(f=>f[0]===key);const exact=[label,...aliases].map(normalize);
+  let best=-1,score=0;
+  for(const [index,value] of Array.from(row).entries()){
+   if(used.has(index))continue;const title=normalize(value);if(!title||title.length>180)continue;
+   const rank=exact.includes(title)?3:rules[key].test(title)?2:0;if(rank>score){best=index;score=rank;}
+  }
+  if(best>=0){out[key]=best;used.add(best);}
+ }
+ return out;
+}
+function detectHeader(rows){
+ let best=0,bestScore=-1;
+ for(let i=0;i<Math.min(40,rows.length-1);i++){
+  const m=headerMapping(rows[i]);let score=(m.name!==""?4:0)+(m.registry!==""?5:0)+(m.serial!==""?5:0)+(m.model!==""?2:0);
+  if(score>0&&m.registry!==""&&rows.slice(i+1,i+5).some(row=>/^\d{1,10}\s*[-–—]\s*\d{2,4}$/.test(String(row[m.registry]??"").trim())))score+=3;
+  if(score>bestScore){best=i;bestScore=score;}
+ }
+ return best;
+}
+function setImportHeader(index){
+ if(!imported)return;lookup?.abort();lookup=null;arshin.clear();fileVersion++;aiPending=false;aiMessage="";
+ imported.headerIndex=index;mapping=headerMapping(imported.rows[index]);if(location.hash==="#import")render();
+}
+
 function rowsForImport() {
   const seen = new Set(state.instruments.filter(i=>i.registry&&i.serial).map(pair));
-  return imported.rows.slice(1).map((row,index)=>{
+  return imported.rows.slice(imported.headerIndex+1).map((row,index)=>{
     const item = Object.fromEntries(importFields.map(([key])=>[key,String(row[mapping[key]] ?? "").trim()]));
     const key = pair(item);
     let error = "";
@@ -247,7 +276,7 @@ function rowsForImport() {
     else if(!item.serial || item.serial.length>100) error = "Проверьте заводской номер";
     else if(seen.has(key)) error = "Прибор уже в файле или реестре";
     if(!error) seen.add(key);
-    return {item,result:arshin.get(key),error,line:index+2};
+    return {item,result:arshin.get(key),error,line:index+imported.headerIndex+2};
   });
 }
 async function checkArshin() {
@@ -287,7 +316,7 @@ function importReview() {
 async function recognizeImportColumns(){
   if(!imported||aiPending||lookup)return;
   const version=fileVersion, scope=clientId, snapshot={...mapping};
-  const headers=Array.from(imported.rows[0],value=>String(value??"").slice(0,100));
+  const headers=Array.from(imported.rows[imported.headerIndex],value=>String(value??"").slice(0,100));
   if(headers.length>100){aiMessage="Слишком много столбцов для AI. Сопоставьте вручную.";render();return;}
   aiPending=true;aiMessage="ИИ распознаёт заголовки…";
   if(location.hash==="#import")render();
@@ -308,12 +337,12 @@ async function recognizeImportColumns(){
 }
 function importScreen() {
   return heading("Импорт приборов","Загрузите существующий реестр из Excel или CSV.",button("sample","Скачать пример CSV"))+
-    `<section class="panel drop" id="drop"><h2>Выберите или перетащите файл</h2><p class="muted">XLSX или CSV, до 10 МБ. Первая строка — заголовки. Из XLSX читается первый лист.</p>
+    `<section class="panel drop" id="drop"><h2>Выберите или перетащите файл</h2><p class="muted">XLSX или CSV, до 10 МБ. Заголовки определяются автоматически. Из XLSX читается первый лист.</p>
     <input type="file" id="importFile" accept=".xlsx,.csv" aria-label="Файл реестра"></section>
     ${importError?`<p role="alert" class="panel late">${esc(importError)}</p>`:""}
-    ${imported?`<section class="panel"><div class="row"><h2>Сопоставление столбцов</h2>${aiPending?'<span class="muted" role="status">Распознавание ИИ…</span>':button("recognize-import","Распознать столбцы с ИИ")}</div><p>${esc(imported.name)}</p><p class="muted" role="status">${esc(aiMessage||"ИИ анализирует только названия столбцов. Перед импортом проверьте соответствия.")}</p><div class="grid">
+    ${imported?`<section class="panel"><div class="row"><h2>Сопоставление столбцов</h2>${aiPending?'<span class="muted" role="status">Распознавание ИИ…</span>':button("recognize-import","Распознать столбцы с ИИ")}</div><p>${esc(imported.name)}</p><label>Строка заголовков<select id="importHeader">${imported.rows.slice(0,40).map((row,index)=>`<option value="${index}" ${index===imported.headerIndex?"selected":""}>${index+1} · ${esc(Array.from(row).filter(Boolean).join(" | ").slice(0,160))}</option>`).join("")}</select></label><p class="muted" role="status">${esc(aiMessage||"ИИ анализирует только названия столбцов. Перед импортом проверьте соответствия.")}</p><div class="grid">
     ${importFields.map(([key,label])=>`<label>${label}${key!=="model"?" *":""}<select data-map="${key}"><option value="">Пропустить</option>
-    ${Array.from(imported.rows[0],(title,index)=>`<option value="${index}" ${mapping[key]===index?"selected":""}>${esc(title||"Столбец "+(index+1))}</option>`).join("")}</select></label>`).join("")}</div></section>
+    ${Array.from(imported.rows[imported.headerIndex],(title,index)=>`<option value="${index}" ${mapping[key]===index?"selected":""}>${esc(title||"Столбец "+(index+1))}</option>`).join("")}</select></label>`).join("")}</div></section>
     <section class="panel"><h2>Предпросмотр</h2><div id="review">${importReview()}</div></section>`:""}`;
 }
 async function selectFile(file) {
@@ -329,17 +358,14 @@ async function selectFile(file) {
     const result = await readRegister(file);
     if(version!==fileVersion) return;
     imported = {...result,name:file.name};
-    const headers = imported.rows[0].map(normalize);
-    mapping = Object.fromEntries(importFields.map(([key,label,aliases])=>{
-      const index = headers.findIndex(h=>[label,...aliases].map(normalize).includes(h));
-      return [key,index<0?"":index];
-    }));
+    imported.headerIndex=detectHeader(imported.rows);
+    mapping=headerMapping(imported.rows[imported.headerIndex]);
   } catch(error) {
     if(version!==fileVersion) return;
     importError = error instanceof RangeError ? "Не удалось прочитать файл. Проверьте его формат." : error.message;
   }
   if(location.hash==="#import") render();
-  if(version===fileVersion&&imported&&Object.values(mapping).some(value=>value===""))void recognizeImportColumns();
+  if(version===fileVersion&&imported&&["name","registry","serial"].some(key=>mapping[key]===""))void recognizeImportColumns();
 }
 async function commitImport() {
   const valid = rowsForImport().filter(r=>!r.error);
@@ -589,6 +615,7 @@ document.addEventListener("change",event=>{
     ids.forEach(id=>input.checked?selected.add(id):selected.delete(id));
     refreshRegister();
   }
+  if(input.id==='importHeader'){setImportHeader(Number(input.value));return;}
   if(input.dataset.map){
     lookup?.abort();
     lookup = null;
