@@ -36,7 +36,7 @@ const initial = [
   id:"demo-"+i, name,maker,model,serial,location,code:"СИ-00"+(i+1),
   due:days===null?"":shifted(days), records:days===null?[]:[{date:shifted(days-365),result:"Годен",provider:"Демонстрационная лаборатория",certificate:"ДЕМО-"+(i+1),due:shifted(days)}]
 }));
-const importFields = [["name","Название",["наименование","прибор"]],["model","Тип",["модель"]],["registry","№ Госреестра",["номер госреестра","госреестр"]],["serial","Заводской номер",["серийный номер","зав номер"]]];
+const importFields = [["name","Название",["наименование","прибор"]],["model","Тип",["модель"]],["registry","№ Госреестра",["номер госреестра","госреестр","грси","номер грси","номер в госреестре си","регистрационный номер типа си","номер типа си"]],["serial","Заводской номер",["серийный номер","зав номер","заводской","зав №","serial number","s/n"]]];
 let arshin = new Map(), lookup = null;
 const pair = i => JSON.stringify([i.registry,i.serial]);
 const arshinLink = url => /^https:\/\/fgis\.gost\.ru\/fundmetrology\/cm\/results\/[\w.-]+$/.test(url||"") ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Аршин ↗</a>` : "";
@@ -253,19 +253,17 @@ function rowsForImport() {
 async function checkArshin() {
   if(lookup || aiPending || !imported) return;
   const rows = rowsForImport().filter(r=>!r.error);
-  const controller = new AbortController();
+  const controller = new AbortController(), scope=clientId, version=fileVersion;
   lookup = controller;
   for(const [index,{item}] of rows.entries()){
-    if(controller.signal.aborted) return;
+    if(controller.signal.aborted||scope!==clientId||version!==fileVersion) return;
     const review = $("review");
     if(review) review.innerHTML = `<p role="status">Проверено ${index} из ${rows.length} · ${button("cancel-arshin","Отменить")}</p>`;
     try {
-      const query = new URLSearchParams({registry:item.registry,serial:item.serial});
-      const response = await fetch("/api/cabinet/arshin?"+query,{signal:controller.signal});
-      const result = await response.json();
-      if(!controller.signal.aborted) arshin.set(pair(item),result);
+      const result = await portal("arshin_lookup",{registry:item.registry,serial:item.serial},{clientId:scope});
+      if(!controller.signal.aborted&&scope===clientId&&version===fileVersion) arshin.set(pair(item),result);
     } catch {
-      if(!controller.signal.aborted) arshin.set(pair(item),{status:"unavailable"});
+      if(!controller.signal.aborted&&scope===clientId&&version===fileVersion) arshin.set(pair(item),{status:"unavailable"});
     }
   }
   if(controller.signal.aborted) return;
@@ -346,7 +344,7 @@ async function selectFile(file) {
 async function commitImport() {
   const valid = rowsForImport().filter(r=>!r.error);
   if(lookup || aiPending || !valid.length || valid.some(r=>!r.result)) return;
-  try{await portal('instrument_add',{items:valid.map(r=>r.item)},{clientId});await loadScope();}catch(error){notify(error.message);return;}
+  try{await portal('instrument_add',{items:valid.map(r=>({...r.item,arshinTicket:r.result?.ticket||''}))},{clientId});await loadScope();}catch(error){notify(error.message);return;}
 
   imported = undefined;
   filter = "";
