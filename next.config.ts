@@ -34,6 +34,7 @@ const legacyCatalogRedirectSources = [
 ];
 
 const nextConfig = {
+  serverExternalPackages: ["pdfjs-dist", "word-extractor"],
   // Render route-specific titles and descriptions in the initial HTML head.
   htmlLimitedBots: /.*/,
   async redirects() {

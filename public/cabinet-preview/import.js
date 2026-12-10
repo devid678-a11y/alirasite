@@ -22,7 +22,7 @@ function delimited(source) {
   return rows;
 }
 
-async function workbook(buffer) {
+async function officeDocument(buffer, word=false) {
   const bytes = new Uint8Array(buffer), view = new DataView(buffer);
   let end = bytes.length - 22;
   while (end >= Math.max(0, bytes.length - 65557) && view.getUint32(end,true) !== 0x06054b50) end--;
@@ -51,6 +51,16 @@ async function workbook(buffer) {
     const doc = new DOMParser().parseFromString(decoder.decode(data),"application/xml");
     if(doc.querySelector("parsererror")) throw Error("Не удалось прочитать лист Excel.");
     return doc;
+  }
+  if(word){
+    const doc=await xml("word/document.xml");
+    if(!doc)throw Error("В документе Word отсутствует содержимое.");
+    const ns="http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+    const nodes=(el,name)=>Array.from(el.getElementsByTagNameNS(ns,name));
+    const tables=nodes(doc,"tbl");
+    const rows=tables.flatMap(table=>Array.from(table.children).filter(el=>el.localName==="tr").map(row=>Array.from(row.children).filter(el=>el.localName==="tc").map(cell=>nodes(cell,"p").map(p=>nodes(p,"t").map(t=>t.textContent).join("")).join(" ").trim())));
+    if(!rows.length)throw Error("В Word не найдена таблица приборов. Добавьте таблицу с заголовками.");
+    return {rows};
   }
   const book = await xml("xl/workbook.xml");
   const relations = await xml("xl/_rels/workbook.xml.rels");
@@ -82,12 +92,20 @@ export async function readRegister(file) {
   if(file.size>10_000_000) throw Error("Выберите файл размером до 10 МБ.");
   const buffer = await file.arrayBuffer();
   let result;
-  if (/\.xlsx$/i.test(file.name)) result = await workbook(buffer);
+  if (/\.xlsx$/i.test(file.name)) result = await officeDocument(buffer);
+  else if (/\.docx$/i.test(file.name)) result=await officeDocument(buffer,true);
+  else if (/\.(doc|pdf)$/i.test(file.name)) {
+    const ext=file.name.split(".").pop().toLowerCase();
+    const response=await fetch("/api/cabinet/document-import?format="+ext,{method:"POST",headers:{"X-Cabinet-Request":"1","Content-Type":"application/octet-stream"},body:buffer,cache:"no-store"});
+    const data=await response.json();
+    if(!response.ok)throw Error(data.error||"Не удалось распознать документ.");
+    result=data;
+  }
   else if (/\.csv$/i.test(file.name)) {
     let source = new TextDecoder().decode(buffer);
     if(source.includes("\uFFFD")) source = new TextDecoder("windows-1251").decode(buffer);
     result = {rows:delimited(source)};
-  } else throw Error("Поддерживаются файлы XLSX и CSV.");
+  } else throw Error("Поддерживаются XLSX, CSV, DOCX, DOC и PDF.");
   result.rows = result.rows.filter(row=>row.some(value=>String(value ?? "").trim()));
   if(result.rows.length<2) throw Error("Нужны заголовки и хотя бы одна строка с прибором.");
   if(result.rows.length>10001) throw Error("В одном файле можно загрузить до 10 000 строк.");

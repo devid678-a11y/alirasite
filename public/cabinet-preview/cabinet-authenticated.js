@@ -1,5 +1,5 @@
 import {makeInstrumentPdf} from "./instrument-pdf.js?v=2";
-import {readRegister} from "./import.js";
+import {readRegister} from "./import.js?v=documents-1";
 
 const $ = id => document.getElementById(id);
 const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
@@ -345,9 +345,9 @@ async function recognizeImportColumns(){
   finally{if(version===fileVersion&&scope===clientId){aiPending=false;if(location.hash==="#import")render();}}
 }
 function importScreen() {
-  return heading("Импорт приборов","Загрузите существующий реестр из Excel или CSV.",button("sample","Скачать пример CSV"))+
-    `<section class="panel drop" id="drop"><h2>Выберите или перетащите файл</h2><p class="muted">XLSX или CSV, до 10 МБ. Заголовки определяются автоматически. Из XLSX читается первый лист.</p>
-    <input type="file" id="importFile" accept=".xlsx,.csv" aria-label="Файл реестра"></section>
+  return heading("Импорт приборов","Загрузите реестр из Excel, CSV, Word или PDF.")+
+    `<section class="panel drop" id="drop"><h2>Выберите или перетащите файл</h2><p class="muted">XLSX, CSV, DOC, DOCX или PDF, до 10 МБ. Заголовки определяются автоматически. Из XLSX читается первый лист.</p>
+    <input type="file" id="importFile" accept=".xlsx,.csv,.doc,.docx,.pdf" aria-label="Файл реестра"></section>
     ${importError?`<p role="alert" class="panel late">${esc(importError)}</p>`:""}
     ${imported?`${!aiPending&&["name","registry","serial"].some(key=>mapping[key]==="")?`<section class="panel"><div class="row"><h2>Сопоставление столбцов</h2>${aiPending?'<span class="muted" role="status">Распознавание ИИ…</span>':button("recognize-import","Распознать столбцы с ИИ")}</div><p>${esc(imported.name)}</p><label>Строка заголовков<select id="importHeader">${imported.rows.slice(0,40).map((row,index)=>`<option value="${index}" ${index===imported.headerIndex?"selected":""}>${index+1} · ${esc(Array.from(row).filter(Boolean).join(" | ").slice(0,160))}</option>`).join("")}</select></label><p class="muted" role="status">${esc(aiMessage||"ИИ анализирует только названия столбцов. Перед импортом проверьте соответствия.")}</p><div class="grid">
     ${importFields.map(([key,label])=>`<label>${label}${key!=="model"?" *":""}<select data-map="${key}"><option value="">Пропустить</option>
@@ -364,6 +364,7 @@ async function selectFile(file) {
   aiPending=false;aiMessage="";
   importError = "";
   try {
+    const drop=$("drop");if(drop)drop.insertAdjacentHTML("beforeend",`<p role="status">Читаем документ…</p><progress aria-label="Чтение документа" style="width:100%;height:12px;accent-color:#245a91"></progress>`);
     const result = await readRegister(file);
     if(version!==fileVersion) return;
     imported = {...result,name:file.name,edits:new Map(),removed:new Set()};
@@ -435,7 +436,7 @@ function requestForm(i) {
   modal("Заявка на поверку",
     field("contact","Телефон или email",state.settings.email,true)+
     `<label>Комментарий<textarea name="comment" rows="3"></textarea></label><strong>Список приборов</strong>
-    <div>${active().map(d=>`<label class="check"><input type="checkbox" name="instrumentId" value="${esc(d.id)}" ${(i?i.id===d.id:selected.has(d.id))?"checked":""}>${esc(d.name)} · зав. № ${esc(d.serial||"—")} · Госреестр № ${esc(d.registry||"—")}</label>`).join("")}</div><div id="items"></div><p>${button("add-row","Добавить прибор")}</p>`,"request","Сохранить заявку");
+    <div>${active().filter(d=>i?i.id===d.id:selected.has(d.id)).map(d=>`<label class="check" style="display:flex;align-items:flex-start;gap:12px;padding:12px 0;border-bottom:1px solid #e3e8ee"><input type="checkbox" name="instrumentId" value="${esc(d.id)}" checked style="flex:none;margin-top:3px"><span style="min-width:0"><strong style="display:block;font-weight:600;line-height:1.35">${esc(d.name)}</strong><small class="muted" style="display:block;margin-top:5px;line-height:1.5">Заводской № ${esc(d.serial||"—")}<br>Госреестр № ${esc(d.registry||"—")}</small></span></label>`).join("")}</div><div id="items"></div><p>${button("add-row","Добавить прибор")}</p>`,"request","Сохранить заявку");
 }
 function route() {
   const [page,arg] = location.hash.slice(1).split("/");
@@ -450,7 +451,7 @@ function render() {
     if(arg?.startsWith("list-")) scheduleWindow=arg.slice(5);
   }
   const current = ["instrument","log"].includes(page)?"instruments":page;
-  $("nav").innerHTML = (currentOrg()?.role==='reader'?["instruments","schedule","reports","settings"]:["instruments","import","schedule","reports","orders","documents","requests","settings"]).map(key=>
+  $("nav").innerHTML = (currentOrg()?.role==='reader'?["instruments","schedule","settings"]:["instruments","import","schedule","orders","documents","requests","settings"]).map(key=>
     `<a href="#${key}" ${key===current?'aria-current="page"':""}>${key==="schedule"?"График":(sections[key]?.[1]||"Заказы")}</a>`).join("");
   const screens = {overview,instruments,schedule,requests,documents,orders,import:importScreen,reports,activity,settings};
   const i = state.instruments.find(item=>item.id===arg);
