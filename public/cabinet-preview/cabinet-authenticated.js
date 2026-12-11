@@ -65,7 +65,7 @@ function authLayout(step,title,subtitle,body){
   $('content').innerHTML=`<section class="welcome"><div class="welcome-kicker">ЛИЧНЫЙ КАБИНЕТ АЛИРА ${step?' · ШАГ '+step+' ИЗ 3':''}</div>${step?`<div class="welcome-progress">${[1,2,3].map(n=>`<span class="${n<=step?'done':''}"></span>`).join('')}</div>`:''}<h1>${title}</h1><p class="muted">${subtitle}</p>${body}</section>`;
 }
 function loginScreen(error='',register=false){
-  clearScope();onboarding=false;joinLink='';
+  clearAllImportDrafts();clearScope();onboarding=false;joinLink='';
   const params=new URLSearchParams(location.hash.slice(1));const token=params.get('invite');const legacy=token&&!params.has('join');
   authLayout(0,token?'Присоединиться к организации':register?'Создать аккаунт':'Войти в личный кабинет','Управляйте приборами и сроками поверки в одном месте.',`<form id="portal-login" class="panel">${legacy?'':field('login','Логин','',true)}${field('password','Пароль','',true,'password')}${register||token?'<small>Логин: от 3 латинских букв или цифр (можно email). Пароль: не менее 12 символов. Подтверждение не требуется.</small>':''}<button class="primary">${register||token?'Создать аккаунт':'Войти'}</button><p role="alert">${esc(error)}</p>${token?'':`<button type="button" id="auth-switch">${register?'Уже есть аккаунт? Войти':'Нет аккаунта? Зарегистрироваться'}</button>`}</form>`);
   if($('auth-switch'))$('auth-switch').onclick=()=>loginScreen('',!register);
@@ -99,7 +99,7 @@ async function loadScope(){
     const data=await portal('data',undefined,{clientId:scope});
     if(seq!==sequence)return;
     state={...structuredClone(defaultState),instruments:data.instruments.map(i=>({...i,records:i.records||[]})),requests:data.requests,orders:data.orders,documents:data.documents,reminders:data.reminders||[],settings:{company:organizations.find(o=>String(o.id)===scope)?.name||'',email:'',days:data.settings?.days??[30,14,7]}};
-    authenticated=true;if(currentOrg()?.role==='admin'&&Number(currentOrg()?.onboarding_done)===0&&!onboarding)setupInstruments();else render();
+    authenticated=true;restoreImportDraft();if(currentOrg()?.role==='admin'&&Number(currentOrg()?.onboarding_done)===0&&!onboarding)setupInstruments();else render();
   }catch(error){if(seq!==sequence)return;if(error.status===401)loginScreen();else $('content').textContent=error.message;}
 }
 async function initPortal(){
@@ -119,6 +119,17 @@ let savingImport=false;
 let imported, mapping, importError = "", fileVersion = 0, aiPending=false, aiMessage="";
 let noticeTimer;
 let photos=[], photoBusy=false, photoProgress="", photoError="";
+const draftPrefix="alira-import-draft:";
+function saveImportDraft(){
+ if(!authenticated||!imported||currentOrg()?.role==="reader")return;
+ try{sessionStorage.setItem(draftPrefix+clientId,JSON.stringify({name:imported.name,rows:imported.rows,headerIndex:imported.headerIndex,mapping,edits:[...imported.edits],removed:[...imported.removed],normalized:[...imported.normalized],normalizedDone:imported.normalizedDone,ocrText:imported.ocrText||""}));}catch{}
+}
+function restoreImportDraft(){
+ if(currentOrg()?.role==="reader")return;
+ try{const raw=sessionStorage.getItem(draftPrefix+clientId);if(!raw)return;const d=JSON.parse(raw);if(!Array.isArray(d.rows)||!d.mapping)return;mapping=d.mapping;imported={...d,edits:new Map(d.edits),removed:new Set(d.removed),normalized:new Map(d.normalized)};}catch{}
+}
+function clearImportDraft(){try{sessionStorage.removeItem(draftPrefix+clientId);}catch{}}
+function clearAllImportDrafts(){try{for(const key of Object.keys(sessionStorage))if(key.startsWith(draftPrefix))sessionStorage.removeItem(key);}catch{}}
 function clearPhotos(){for(const p of photos)URL.revokeObjectURL(p.url);photos=[];photoBusy=false;photoProgress="";photoError="";}
 
 function notify(message) {
@@ -179,7 +190,7 @@ function registerRows() {
     <div class="register-footer"><label>Строк на странице <select id="pageSize">${[25,50,100].map(n=>`<option ${n===pageSize?"selected":""}>${n}</option>`).join("")}</select></label>
     <div class="row"><button data-action="page/prev" ${pageNumber===0?"disabled":""}>Назад</button><small>${pageNumber+1} из ${pages}</small><button data-action="page/next" ${pageNumber+1===pages?"disabled":""}>Далее</button></div></div>`;
 }
-function selectionAction(){const count=active().filter(i=>selected.has(i.id)).length;return count?button("request","Заявка на поверку ("+count+")",true):"";}
+function selectionAction(){if(currentOrg()?.role==="reader")return "";const count=active().filter(i=>selected.has(i.id)).length;return count?button("request","Заявка на поверку ("+count+")",true)+button("bulk-due","Изменить срок ("+count+")"):"";}
 function refreshRegister() {
   if($("requestSelection"))$("requestSelection").innerHTML=selectionAction();
   $("instrumentResults").classList.toggle("compact",compact);
@@ -195,7 +206,7 @@ function overview() {
 function instruments() {
   const buckets = {all:"Все",late:"Просрочены",soon:"Скоро поверка",none:"Без даты",ok:"Действует"};
   const items=state.instruments;
-  return heading("Приборы",`В реестре: ${items.length}`,`<div class="heading-actions"><span id="requestSelection">${selectionAction()}</span>${button("add","Добавить прибор",true)}</div>`)+
+  return heading("Приборы",`В реестре: ${items.length}`,`<div class="heading-actions"><span id="requestSelection">${selectionAction()}</span>${button("export-register","Скачать Excel")}${button("add","Добавить прибор",true)}</div>`)+
     (state.reminders?.length?`<section class="panel"><strong>Напоминания о поверке</strong><p>${state.reminders.map(r=>esc(r.bucket==="late"?`Просрочено: ${r.count}`:`До ${r.bucket} дней: ${r.count}`)).join(" · ")}</p></section>`:"")+
     `<section class="panel register"><div class="register-search"><input id="search" type="search" aria-label="Поиск приборов" placeholder="Название, тип, заводской номер, Госреестр" value="${esc(filter)}">
     <select id="registerStatus" aria-label="Статус прибора">${Object.entries({all:"Все статусы",active:"Активен",archived:"В архиве"}).map(([key,label])=>`<option value="${key}" ${registerStatus===key?"selected":""}>${label}</option>`).join("")}</select></div>
@@ -203,7 +214,7 @@ function instruments() {
     <div id="instrumentResults" class="${compact?"compact":""}">${registerRows()}</div></section>`;
 }
 function details(i) {
-  return heading(esc(i.name),esc([i.maker,i.model].filter(Boolean).join(" ")),newRequest)+
+  return `<a class="back" href="#instruments">← Все приборы</a>`+heading(esc(i.name),esc([i.maker,i.model].filter(Boolean).join(" ")),newRequest)+
     `<div class="panel"><div class="row"><strong>Следующая поверка: ${fmt(i.due)}</strong>${arshinLink(i.arshinUrl)}${badge(i)}</div>${currentOrg()?.role!=="reader"?`<div class="tools" style="margin-top:12px">${button("check-instrument-arshin","Искать в Аршине",true)}</div>`:""}</div>
     <div class="grid">${importFields.slice(1).map(([key,label])=>`<div class="card"><small>${label}</small><br><strong>${esc(i[key])||"—"}</strong></div>`).join("")}</div>
     <div class="tools">${button("edit","Редактировать")}${button("clone","Копировать")}${button("archive",i.archived?"Вернуть из архива":"В архив")}</div>
@@ -383,6 +394,7 @@ async function checkArshin() {
 }
 function importReview() {
   if(!imported) return "";
+  saveImportDraft();
   const pending=aiPending||lookup;
   const rows = rowsForImport(), valid = rows.filter(r=>!r.error);
   const checked = valid.every(r=>r.result);
@@ -557,7 +569,7 @@ function importScreen() {
     ${imported?`${!aiPending&&["name","registry","serial"].some(key=>mapping[key]==="")?`<section class="panel"><div class="row"><h2>Сопоставление столбцов</h2>${aiPending?'<span class="muted" role="status">Распознавание ИИ…</span>':button("recognize-import","Распознать столбцы с ИИ")}</div><p>${esc(imported.name)}</p><label>Строка заголовков<select id="importHeader">${imported.rows.slice(0,40).map((row,index)=>`<option value="${index}" ${index===imported.headerIndex?"selected":""}>${index+1} · ${esc(Array.from(row).filter(Boolean).join(" | ").slice(0,160))}</option>`).join("")}</select></label><p class="muted" role="status">${esc(aiMessage||"ИИ анализирует только названия столбцов. Перед импортом проверьте соответствия.")}</p><div class="grid">
     ${importFields.map(([key,label])=>`<label>${label}${key!=="model"?" *":""}<select data-map="${key}"><option value="">Пропустить</option>
     ${Array.from(imported.rows[imported.headerIndex],(title,index)=>`<option value="${index}" ${mapping[key]===index?"selected":""}>${esc(title||"Столбец "+(index+1))}</option>`).join("")}</select></label>`).join("")}</div></section>`:""}
-    <section class="panel"><h2>Предпросмотр</h2><p class="muted">${esc(imported.name)}</p>${imported.ocrText?`<details><summary>Исходный распознанный текст</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(imported.ocrText)}</pre></details>`:""}<div id="review">${importReview()}</div></section>`:""}`;
+    <section class="panel"><div class="row"><h2>Предпросмотр</h2>${button("discard-import","Очистить черновик")}</div><p class="muted">${esc(imported.name)} · черновик сохраняется в этой вкладке</p>${imported.ocrText?`<details><summary>Исходный распознанный текст</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(imported.ocrText)}</pre></details>`:""}<div id="review">${importReview()}</div></section>`:""}`;
 }
 async function selectFile(file) {
   if(!file||photoBusy) return;
@@ -566,7 +578,7 @@ async function selectFile(file) {
   lookup = null;
   arshin.clear();
   const version = ++fileVersion;
-  imported = undefined;
+  imported = undefined;clearImportDraft();
   aiPending=false;aiMessage="";
   importError = "";
   try {
@@ -589,7 +601,7 @@ async function commitImport() {
   const valid = rowsForImport().filter(r=>!r.error);
   if(savingImport || lookup || aiPending || !valid.length || valid.length>IMPORT_LIMIT || valid.some(r=>!r.result)) return;
   savingImport=true;const submit=document.querySelector('[data-action="commit-import"]');if(submit)submit.disabled=true;
-  try{await portal('instrument_add',{items:valid.map(r=>({...r.item,arshinTicket:r.result?.ticket||''}))},{clientId});await loadScope();}catch(error){notify(error.message);return;}finally{savingImport=false;if(submit)submit.disabled=false;}
+  try{await portal('instrument_add',{items:valid.map(r=>({...r.item,arshinTicket:r.result?.ticket||''}))},{clientId});clearImportDraft();await loadScope();}catch(error){notify(error.message);return;}finally{savingImport=false;if(submit)submit.disabled=false;}
 
   imported = undefined;
   filter = "";
@@ -672,7 +684,7 @@ function render() {
   if(page==='settings')loadMembers();
   if(page==="import")scheduleArshin();
   if(page==='import'&&onboarding){$('content').insertAdjacentHTML('afterbegin','<button id=\"setup-import-skip\">Пропустить импорт и продолжить</button>');$('setup-import-skip').onclick=setupReminders;}
-  if(currentOrg()?.role==='reader')document.querySelectorAll('[data-action="add"],[data-action="edit"],[data-action="clone"],[data-action="request"],[data-action="archive"],a[href="#import"],form[data-form="settings"]').forEach(el=>el.hidden=true);
+  if(currentOrg()?.role==='reader')document.querySelectorAll('[data-action="add"],[data-action="edit"],[data-action="clone"],[data-action="request"],[data-action="archive"],[data-action="bulk-due"],a[href="#import"],form[data-form="settings"]').forEach(el=>el.hidden=true);
 }
 function logScreen(i) {
   const next = new Date(today+"T12:00:00Z");
@@ -686,6 +698,30 @@ function logScreen(i) {
     <p class="input-title">Результат поверки</p>${radio("result",["Годен","Не годен","Не указан"])}
     ${field("certificate","Номер свидетельства")}
     <div class="log-footer">${field("due","Следующая поверка",iso(next),false,"date")}<div class="heading-actions"><a href="#instrument/${i.id}">Отмена</a><button class="primary">Сохранить поверку</button></div></div></form>`;
+}
+function exportRegister(){
+ const items=filtered();
+ const rows=[["Название","Тип","№ Госреестра","Заводской номер","Следующая поверка","Статус","Аршин"],...items.map(i=>[i.name,i.model,i.registry,i.serial,i.due,i.archived?"В архиве":statusLabels[status(i)],i.arshinUrl||""])];
+ const xml=v=>String(v??"").replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+ const sheet='<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>'+rows.map((row,i)=>'<row r="'+(i+1)+'">'+row.map((v,j)=>'<c r="'+String.fromCharCode(65+j)+(i+1)+'" t="inlineStr"><is><t xml:space="preserve">'+xml(v)+'</t></is></c>').join("")+'</row>').join("")+'</sheetData></worksheet>';
+ const files={
+ "[Content_Types].xml":'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>',
+ "_rels/.rels":'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>',
+ "xl/workbook.xml":'<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Реестр" sheetId="1" r:id="rId1"/></sheets></workbook>',
+ "xl/_rels/workbook.xml.rels":'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>',
+ "xl/worksheets/sheet1.xml":sheet};
+ const enc=new TextEncoder(), chunks=[],directory=[];let offset=0,centralSize=0;
+ function crc(bytes){let n=0xffffffff;for(const byte of bytes){n^=byte;for(let k=0;k<8;k++)n=(n>>>1)^((n&1)?0xedb88320:0);}return (n^0xffffffff)>>>0;}
+ function header(size,fields){const buf=new Uint8Array(size),v=new DataView(buf.buffer);for(const [at,value,length] of fields)length===2?v.setUint16(at,value,true):v.setUint32(at,value,true);return buf;}
+ for(const [path,content] of Object.entries(files)){
+   const name=enc.encode(path),bytes=enc.encode(content),sum=crc(bytes);
+   const local=header(30,[[0,0x04034b50,4],[4,20,2],[14,sum,4],[18,bytes.length,4],[22,bytes.length,4],[26,name.length,2]]);
+   const central=header(46,[[0,0x02014b50,4],[4,20,2],[6,20,2],[16,sum,4],[20,bytes.length,4],[24,bytes.length,4],[28,name.length,2],[42,offset,4]]);
+   chunks.push(local,name,bytes);directory.push(central,name);offset+=local.length+name.length+bytes.length;centralSize+=central.length+name.length;
+ }
+ const count=Object.keys(files).length,end=header(22,[[0,0x06054b50,4],[8,count,2],[10,count,2],[12,centralSize,4],[16,offset,4]]);
+ const url=URL.createObjectURL(new Blob([...chunks,...directory,end],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));
+ const a=document.createElement("a");a.href=url;a.download="Реестр приборов.xlsx";a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);
 }
 function csv(rows,name) {
   const escapeCell = cell => {
@@ -737,6 +773,9 @@ document.addEventListener("click",event=>{
   const {arg} = route();
   const i = state.instruments.find(item=>item.id===arg);
   const actions = {
+    "export-register":exportRegister,
+    "discard-import":()=>{if(savingImport||photoBusy)return;if(!confirm("Очистить черновик импорта?"))return;lookup?.abort();lookup=null;fileVersion++;aiPending=false;aiMessage="";imported=undefined;arshin.clear();clearImportDraft();render();},
+    "bulk-due":()=>{if(currentOrg()?.role==="reader")return;const count=active().filter(i=>selected.has(i.id)).length;if(count)modal("Изменить срок поверки",`<p>Выбрано приборов: ${count}. Укажите новую дату.</p>`+field("due","Следующая поверка","",true,"date"),"bulk-due");},
     "photo-recognize":recognizePhotos,
     "photo-remove":()=>{if(photoBusy)return;const index=Number(key);if(!Number.isInteger(index)||!photos[index])return;URL.revokeObjectURL(photos[index].url);photos.splice(index,1);photoError="";render();},
     "check-instrument-arshin":async()=>{
@@ -783,6 +822,12 @@ document.addEventListener("submit",async event=>{
   const {arg} = route();
   if(!authenticated)return;
   if(form==='import-row'){if(!imported||lookup||aiPending||Number(values.version)!==fileVersion)return;const row=rowsForImport().find(r=>r.line===Number(values.line));if(!row)return;const item=Object.fromEntries(importFields.map(([k])=>[k,values[k]||'']));item.serial=cleanSerial(item.serial);item.registry=cleanRegistry(item.registry);if(pair(row.item)!==pair(item))arshin.delete(pair(item));imported.edits.set(row.line,item);$('dialog').close();$('review').innerHTML=importReview();scheduleArshin();return;}
+  if(form==='bulk-due'){
+    if(currentOrg()?.role==='reader'||!values.due)return;
+    const scope=clientId,ids=active().filter(i=>selected.has(i.id)).map(i=>i.id),submit=event.target.querySelector('button.primary');if(submit.disabled)return;submit.disabled=true;
+    let saved=0;try{for(const id of ids){if(scope!==clientId)break;await portal('instrument_edit',{id,due:values.due},{clientId:scope});saved++;}}catch(error){notify(error.message);}
+    if(scope===clientId){await loadScope();notify('Обновлено приборов: '+saved+' из '+ids.length);}return;
+  }
   if(form==='settings'){try{await portal('finish_onboarding',{days:data.getAll('days').map(Number)},{clientId});await loadScope();notify('Настройки сохранены');}catch(e){notify(e.message);}return;}
   if(form==='add'||form==='edit'||form==='request'){
     try{
