@@ -1,5 +1,5 @@
 import {makeInstrumentPdf} from "./instrument-pdf.js?v=2";
-import {readRegister} from "./import.js?v=documents-1";
+import {readRegister} from "./import.js?v=20261211-ux1";
 
 const $ = id => document.getElementById(id);
 const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
@@ -115,6 +115,7 @@ let filter = "", dueFilter = "all", sort = "name", month = new Date(now.getFullY
 let registerStatus = "all", compact = false, pageNumber = 0, pageSize = 25, sortDescending = false, scheduleWindow = "30";
 const selected = new Set(), hiddenColumns = new Set();
 const registerColumns = {name:"Название",model:"Тип",registry:"№ Госреестра",serial:"Заводской номер",status:"Статус",due:"Следующая поверка"};
+let savingImport=false;
 let imported, mapping, importError = "", fileVersion = 0, aiPending=false, aiMessage="";
 let noticeTimer;
 let photos=[], photoBusy=false, photoProgress="", photoError="";
@@ -143,8 +144,8 @@ const newRequest = button("request","Заявка на поверку",true);
 
 function instrumentList(items) {
   if(!items.length) return empty("Приборы не найдены.");
-  return `<div class="panel scroll desktop-table"><table><thead><tr><th>Прибор</th><th>Заводской №</th><th>Подразделение</th><th>Следующая поверка</th><th>Состояние</th></tr></thead><tbody>
-    ${items.map(i=>`<tr><td>${instrumentLink(i)} <small>${esc([i.maker,i.model].filter(Boolean).join(" "))}</small></td><td>${esc(i.serial)||"—"}</td><td>${esc(i.location)||"—"}</td><td>${fmt(i.due)}</td><td>${badge(i)}</td></tr>`).join("")}</tbody></table></div>
+  return `<div class="panel scroll desktop-table"><table><thead><tr><th>Прибор</th><th>Заводской №</th><th>№ Госреестра</th><th>Следующая поверка</th><th>Состояние</th></tr></thead><tbody>
+    ${items.map(i=>`<tr><td>${instrumentLink(i)} <small>${esc([i.maker,i.model].filter(Boolean).join(" "))}</small></td><td>${esc(i.serial)||"—"}</td><td>${esc(i.registry)||"—"}</td><td>${fmt(i.due)}</td><td>${badge(i)}</td></tr>`).join("")}</tbody></table></div>
     <div class="mobile-list">${items.map(i=>`<article class="card"><div class="row">${instrumentLink(i)}${badge(i)}</div><p class="muted">${esc([i.maker,i.model,i.serial&&"зав. № "+i.serial].filter(Boolean).join(" · "))}</p><small>Следующая поверка</small><br><strong>${fmt(i.due)}</strong></article>`).join("")}</div>`;
 }
 function filtered() {
@@ -196,9 +197,9 @@ function instruments() {
   const items=state.instruments;
   return heading("Приборы",`В реестре: ${items.length}`,`<div class="heading-actions"><span id="requestSelection">${selectionAction()}</span>${button("add","Добавить прибор",true)}</div>`)+
     (state.reminders?.length?`<section class="panel"><strong>Напоминания о поверке</strong><p>${state.reminders.map(r=>esc(r.bucket==="late"?`Просрочено: ${r.count}`:`До ${r.bucket} дней: ${r.count}`)).join(" · ")}</p></section>`:"")+
-    `<section class="panel register"><div class="register-search"><input id="search" type="search" aria-label="Поиск приборов" placeholder="Номер, тип, производитель, подразделение" value="${esc(filter)}">
+    `<section class="panel register"><div class="register-search"><input id="search" type="search" aria-label="Поиск приборов" placeholder="Название, тип, заводской номер, Госреестр" value="${esc(filter)}">
     <select id="registerStatus" aria-label="Статус прибора">${Object.entries({all:"Все статусы",active:"Активен",archived:"В архиве"}).map(([key,label])=>`<option value="${key}" ${registerStatus===key?"selected":""}>${label}</option>`).join("")}</select></div>
-    <div class="register-filters">${Object.entries(buckets).map(([key,label])=>`<a href="#instruments${key==="all"?"":"/"+key}" ${key===dueFilter?'aria-current="true"':""}>${label} <span>${items.filter(i=>key==="all"||status(i)===key).length}</span></a>`).join("")}</div>
+    <div class="register-filters">${Object.entries(buckets).map(([key,label])=>`<a href="#instruments${key==="all"?"":"/"+key}" ${key===dueFilter?'aria-current="true"':""}>${label} <span>${items.filter(i=>(registerStatus==="all"||(registerStatus==="archived"?i.archived:!i.archived))&&(key==="all"||status(i)===key)).length}</span></a>`).join("")}</div>
     <div id="instrumentResults" class="${compact?"compact":""}">${registerRows()}</div></section>`;
 }
 function details(i) {
@@ -211,7 +212,7 @@ function details(i) {
 function schedule() {
   const instruments = active();
   const items = instruments.filter(i=>i.due).sort((a,b)=>a.due.localeCompare(b.due));
-  const inWindow = (i,key) => key==="none" ? !i.due : key==="late" ? !!i.due&&i.due<today : !!i.due&&i.due<=shifted(Number(key));
+  const inWindow = (i,key) => key==="none" ? !i.due : key==="late" ? !!i.due&&i.due<today : !!i.due&&i.due>=today&&i.due<=shifted(Number(key));
   const title = heading("График поверки",`Просрочено: ${instruments.filter(i=>inWindow(i,"late")).length} · В ближайшие 30 дней: ${instruments.filter(i=>status(i)==="soon").length}`,
     `<div class="register-filters switcher">${[["list","Список"],["month","Месяц"]].map(([key,label])=>`<a href="#schedule/${key}" ${scheduleMode===key?'aria-current="true"':""}>${label}</a>`).join("")}</div>`);
   if(scheduleMode==="list") {
@@ -319,7 +320,7 @@ async function normalizeImportRows(){
  if(!imported||aiPending||lookup||imported.normalizedDone)return;
  imported.normalizedDone=true;
  const version=fileVersion,scope=clientId,current=imported;
- const candidates=rowsForImport().filter(r=>r.item.name&&r.item.name.length<=200&&r.item.model.length<=200&&!imported.edits.has(r.line));
+ const candidates=rowsForImport().filter(r=>!r.error&&r.item.name&&r.item.name.length<=200&&r.item.model.length<=200&&!imported.edits.has(r.line));
  const unique=new Map();
  for(const r of candidates){const key=JSON.stringify([r.item.name,r.item.model]);if(!unique.has(key))unique.set(key,{name:r.item.name,model:r.item.model,lines:[]});unique.get(key).lines.push(r.line);}
  const items=[...unique.values()];
@@ -340,9 +341,12 @@ async function normalizeImportRows(){
  }catch{aiMessage="ИИ не смог уточнить все названия. Проверьте предпросмотр.";}
  finally{if(version===fileVersion&&scope===clientId&&imported===current){aiPending=false;if(location.hash==="#import")render();}}
 }
+const IMPORT_LIMIT=500;
 function scheduleArshin(){
   clearTimeout(arshinTimer);
   if(!imported||lookup||aiPending||photoBusy||location.hash!=="#import")return;
+  const valid=rowsForImport().filter(r=>!r.error);
+  if(!valid.length||valid.length>IMPORT_LIMIT)return;
   if(!imported.normalizedDone&&mapping.name!==""&&mapping.registry!==""&&mapping.serial!==""){arshinTimer=setTimeout(normalizeImportRows,250);return;}
   if(rowsForImport().some(r=>!r.error&&!r.result)) arshinTimer=setTimeout(checkArshin,250);
 }
@@ -354,7 +358,7 @@ async function checkArshin() {
   lookup = controller;
   for(const [index,{item}] of rows.entries()){
     if(controller.signal.aborted||scope!==clientId||version!==fileVersion) return;
-    const review = $("review");
+    const review = $("import-progress");
     if(review) review.innerHTML = `<p role="status">Поиск в Аршине: проверено ${index} из ${rows.length}</p><progress value="${index}" max="${rows.length}" style="width:100%;height:12px;accent-color:#245a91"></progress>`;
     let result;
     try {
@@ -379,17 +383,17 @@ async function checkArshin() {
 }
 function importReview() {
   if(!imported) return "";
-  if(aiPending)return `<p role="status">${esc(aiMessage||"ИИ распознаёт документ…")}</p><progress aria-label="Распознавание столбцов" style="width:100%;height:12px;accent-color:#245a91"></progress>`;
-  if(lookup) return `<p role="status">Идёт автоматический поиск в «Аршине»…</p><progress style="width:100%;height:12px;accent-color:#245a91"></progress>`;
+  const pending=aiPending||lookup;
   const rows = rowsForImport(), valid = rows.filter(r=>!r.error);
   const checked = valid.every(r=>r.result);
+  const overLimit=valid.length>IMPORT_LIMIT;
   const labels = {missing:"Не найдено",unavailable:"Аршин недоступен",ambiguous:"Несколько записей",invalid:"Проверьте номера",busy:"Аршин занят",deferred:"Проверка отложена"};
-  return `<p>${valid.length} к импорту · ${rows.length-valid.length} с ошибками</p>${aiMessage.startsWith("ИИ не смог")?`<p class="muted">${esc(aiMessage)}</p>`:""}
+  return `<div id="import-progress">${pending?`<p role="status">${esc(aiPending?aiMessage:"Идёт поиск в Аршине…")}</p><progress style="width:100%"></progress>`:""}</div><p>${valid.length} к импорту · ${rows.length-valid.length} с ошибками</p>${aiMessage.startsWith("ИИ не смог")?`<p class="muted">${esc(aiMessage)}</p>`:""}
     <div class="scroll"><table><thead><tr><th>Строка</th>${importFields.map(([,label])=>`<th>${label}</th>`).join("")}<th>Последняя поверка</th><th>Действительна до</th><th>Аршин</th><th aria-label="Действия"></th></tr></thead>
     <tbody>${rows.map(({item,result,error,line})=>`<tr><td>${line}</td>${importFields.map(([key])=>`<td>${esc(item[key])}</td>`).join("")}<td>${fmt(result?.date)}</td><td>${fmt(result?.due)}${result?.due&&result.due<today?'<br><small style="color:#a12929">Просрочена</small>':""}</td><td>${error||(result?.status==="found"?(result.unsuitable?"Непригоден · ":"")+arshinLink(result.url):labels[result?.status]||"Ожидает поиска")}</td><td style="white-space:nowrap"><button type="button" data-action="edit-import-row/${line}" aria-label="Редактировать строку ${line}" title="Редактировать" style="padding:6px;min-width:32px">✎</button> <button type="button" data-action="remove-import-row/${line}" aria-label="Исключить строку ${line}" title="Исключить из импорта" style="padding:6px;min-width:32px">×</button></td></tr>`).join("")}</tbody></table></div>
     <p class="muted">Дата берётся из поля «Действительна до». Если её получить не удалось, поле останется пустым.</p>
     <div class="tools">
-    ${valid.length&&checked?button("commit-import",`Импортировать (${valid.length})`,true):""}</div>`;
+    ${overLimit?`<p role="alert">За один импорт можно сохранить до ${IMPORT_LIMIT} приборов. Разделите файл или исключите лишние строки.</p>`:!pending&&valid.length&&checked?button("commit-import",`Импортировать (${valid.length})`,true):""}</div>`;
 }
 async function recognizeImportColumns(){
   if(!imported||aiPending||lookup)return;
@@ -471,10 +475,41 @@ function parseOcrText(text){
  // A single equipment label may have separate name, registry and serial lines.
  if(!header&&out.length&&out.length<=3&&out.filter(r=>r[2]).length<=1&&out.filter(r=>r[3]).length<=1){
    const reg=out.find(r=>r[2])?.[2]||"",ser=out.find(r=>r[3])?.[3]||"";
-   const name=lines.find(l=>/[а-яё]{3,}/i.test(l)&&!/(?:заводск|серийн|госреестр|грси|номер|дата|год выпуска)/i.test(l)&&!cleanRegistry(l))||out.find(r=>r[0])?.[0]||"";
-   return [[name,"",reg,ser]];
+   const candidates=lines.filter(l=>!/(?:заводск|серийн|госреестр|грси|номер|дата|год выпуска|инв\.|^тестов|^паспорт|^табличка|^свидетельство|^s\s*\/\s*n)/i.test(l)&&!cleanRegistry(l));
+   const name=candidates.find(l=>/[а-яё]{3,}/i.test(l))||out.find(r=>r[0])?.[0]||"";
+   const model=candidates.find(l=>l!==name&&/\d/.test(l)&&!/^\d+$/.test(l))||"";
+   return [[name,model,reg,ser]];
  }
  return out.length?out:lines.length?[[lines.slice(0,3).join(" ").slice(0,200),"","",""]]:[];
+}
+async function recognizePdf(file,version){
+ const base=new URL("./ocr-assets/",location.href).href;
+ const pdfjs=await import(base+"pdf.mjs");
+ pdfjs.GlobalWorkerOptions.workerSrc=base+"pdf.worker.mjs";
+ const task=pdfjs.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false});
+ let worker;
+ try{
+   const pdf=await task.promise;
+   if(pdf.numPages>20)throw Error("Для сканов PDF допускается до 20 страниц. Разделите документ.");
+   const lib=await loadLocalOcr();
+   worker=await lib.createWorker(["rus","eng"],1,{workerPath:base+"worker.min.js",corePath:base+"core/",langPath:base+"lang/"});
+   await worker.setParameters({preserve_interword_spaces:"1"});
+   const rows=[],raw=[];
+   for(let p=1;p<=pdf.numPages;p++){
+     if(version!==fileVersion)return null;
+     const status=$("drop")?.querySelector('[role="status"]');
+     if(status)status.textContent="Распознаём страницу "+p+" из "+pdf.numPages+"…";
+     const page=await pdf.getPage(p), original=page.getViewport({scale:1});
+     const viewport=page.getViewport({scale:Math.min(3,2400/Math.max(original.width,original.height))});
+     const canvas=document.createElement("canvas");canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
+     await page.render({canvasContext:canvas.getContext("2d"),viewport}).promise;
+     const result=await worker.recognize(canvas);
+     const content=result.data.text||"";raw.push(content);rows.push(...parseOcrText(content));
+     page.cleanup();canvas.width=0;canvas.height=0;
+   }
+   if(!rows.length)throw Error("Не удалось распознать текст PDF.");
+   return {rows:[importFields.map(([,label])=>label),...rows],ocrText:raw.join("\n\n")};
+ }finally{if(worker)await worker.terminate().catch(()=>{});await task.destroy();}
 }
 async function recognizePhotos(){
  if(photoBusy||!photos.length||!authenticated||currentOrg()?.role==="reader")return;
@@ -536,11 +571,13 @@ async function selectFile(file) {
   importError = "";
   try {
     const drop=$("drop");if(drop)drop.insertAdjacentHTML("beforeend",`<p role="status">Читаем документ…</p><progress aria-label="Чтение документа" style="width:100%;height:12px;accent-color:#245a91"></progress>`);
-    const result = await readRegister(file);
+    let result;
+    try{result=await readRegister(file);}catch(error){if(!error.ocrRequired)throw error;result=await recognizePdf(file,version);}
+    if(!result)return;
     if(version!==fileVersion) return;
-    imported = {...result,name:file.name,edits:new Map(),removed:new Set(),normalized:new Map(),normalizedDone:false};
-    imported.headerIndex=detectHeader(imported.rows);
-    mapping=headerMapping(imported.rows[imported.headerIndex]);
+    imported = {...result,name:file.name,edits:new Map(),removed:new Set(),normalized:new Map(),normalizedDone:!!result.ocrText};
+    imported.headerIndex=result.ocrText?0:detectHeader(imported.rows);
+    mapping=result.ocrText?Object.fromEntries(importFields.map(([key],index)=>[key,index])):headerMapping(imported.rows[imported.headerIndex]);
   } catch(error) {
     if(version!==fileVersion) return;
     importError = error instanceof RangeError ? "Не удалось прочитать файл. Проверьте его формат." : error.message;
@@ -550,8 +587,9 @@ async function selectFile(file) {
 }
 async function commitImport() {
   const valid = rowsForImport().filter(r=>!r.error);
-  if(lookup || aiPending || !valid.length || valid.some(r=>!r.result)) return;
-  try{await portal('instrument_add',{items:valid.map(r=>({...r.item,arshinTicket:r.result?.ticket||''}))},{clientId});await loadScope();}catch(error){notify(error.message);return;}
+  if(savingImport || lookup || aiPending || !valid.length || valid.length>IMPORT_LIMIT || valid.some(r=>!r.result)) return;
+  savingImport=true;const submit=document.querySelector('[data-action="commit-import"]');if(submit)submit.disabled=true;
+  try{await portal('instrument_add',{items:valid.map(r=>({...r.item,arshinTicket:r.result?.ticket||''}))},{clientId});await loadScope();}catch(error){notify(error.message);return;}finally{savingImport=false;if(submit)submit.disabled=false;}
 
   imported = undefined;
   filter = "";

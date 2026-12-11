@@ -98,7 +98,7 @@ export async function readRegister(file) {
     const ext=file.name.split(".").pop().toLowerCase();
     const response=await fetch("/api/cabinet/document-import?format="+ext,{method:"POST",headers:{"X-Cabinet-Request":"1","Content-Type":"application/octet-stream"},body:buffer,cache:"no-store"});
     const data=await response.json();
-    if(!response.ok)throw Error(data.error||"Не удалось распознать документ.");
+    if(!response.ok){const error=Error(data.error||"Не удалось распознать документ.");error.ocrRequired=!!data.ocrRequired;throw error;}
     result=data;
   }
   else if (/\.csv$/i.test(file.name)) {

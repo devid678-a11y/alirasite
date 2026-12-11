@@ -66,7 +66,7 @@ export async function POST(request:Request) {
       }finally{await task.destroy();}
     }
     rows=rows.filter(row=>row.some(Boolean));
-    if(!rows.some(row=>row.length>1))return fail("Не найдена таблица с текстом. Для скана PDF сначала выполните OCR.");
+    if(!rows.some(row=>row.length>1))return format==="pdf"?NextResponse.json({error:"PDF требует OCR.",ocrRequired:true},{status:422}):fail("Не найдена таблица с текстом.");
     if(rows.length>10001)return fail("В одном файле допускается до 10 000 строк.");
     return NextResponse.json({rows});
   }catch{return fail("Не удалось прочитать документ. Проверьте формат и отсутствие пароля.");}
