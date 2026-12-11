@@ -52,7 +52,7 @@ async function portal(action,body,params={}){
   return data;
 }
 function clearScope(){
-  sequence++;authenticated=false;selected.clear();arshin.clear();lookup?.abort();lookup=null;imported=undefined;fileVersion++;
+  sequence++;authenticated=false;selected.clear();arshin.clear();lookup?.abort();lookup=null;imported=undefined;fileVersion++;clearPhotos();
   state={...structuredClone(defaultState),instruments:[],orders:[],documents:[]};
   if($('dialog').open)$('dialog').close();
   $('nav').innerHTML='';
@@ -117,6 +117,8 @@ const selected = new Set(), hiddenColumns = new Set();
 const registerColumns = {name:"Название",model:"Тип",registry:"№ Госреестра",serial:"Заводской номер",status:"Статус",due:"Следующая поверка"};
 let imported, mapping, importError = "", fileVersion = 0, aiPending=false, aiMessage="";
 let noticeTimer;
+let photos=[], photoBusy=false, photoProgress="", photoError="";
+function clearPhotos(){for(const p of photos)URL.revokeObjectURL(p.url);photos=[];photoBusy=false;photoProgress="";photoError="";}
 
 function notify(message) {
   $("notice").textContent = message;
@@ -340,7 +342,7 @@ async function normalizeImportRows(){
 }
 function scheduleArshin(){
   clearTimeout(arshinTimer);
-  if(!imported||lookup||aiPending||location.hash!=="#import")return;
+  if(!imported||lookup||aiPending||photoBusy||location.hash!=="#import")return;
   if(!imported.normalizedDone&&mapping.name!==""&&mapping.registry!==""&&mapping.serial!==""){arshinTimer=setTimeout(normalizeImportRows,250);return;}
   if(rowsForImport().some(r=>!r.error&&!r.result)) arshinTimer=setTimeout(checkArshin,250);
 }
@@ -411,18 +413,120 @@ async function recognizeImportColumns(){
   }catch(error){if(version===fileVersion&&scope===clientId)aiMessage="ИИ временно недоступен. Можно сопоставить столбцы вручную.";}
   finally{if(version===fileVersion&&scope===clientId){aiPending=false;if(location.hash==="#import")render();}}
 }
+function photoPanel(){
+  return `<section class="panel"><div class="row"><h2>Импорт с фотографии</h2><span class="muted">OCR · до 10 фото</span></div>
+  <p class="muted">Сфотографируйте список приборов или заводскую табличку. Для нескольких страниц добавьте отдельные снимки. Распознавание выполняется на вашем устройстве; фотографии не отправляются на сервер. Проверьте все номера перед сохранением.</p>
+  <div class="tools" style="flex-wrap:wrap"><label class="action" style="cursor:pointer" for="photoCapture">${photos.length?"Сделать ещё фото":"Сделать фото"}</label><input id="photoCapture" type="file" accept="image/*" capture="environment" hidden ${photoBusy||photos.length>=10?"disabled":""}><label class="action" style="cursor:pointer" for="photoFiles">${photos.length?"Добавить из галереи":"Выбрать фотографии"}</label><input id="photoFiles" type="file" accept="image/*" multiple hidden ${photoBusy||photos.length>=10?"disabled":""}></div>
+  ${photos.length?`<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:12px;margin:12px 0">${photos.map((p,index)=>`<div style="min-width:0"><img src="${esc(p.url)}" alt="Фото ${index+1}" style="width:100%;height:100px;object-fit:contain;background:#f5f6f8;border-radius:8px"><div class="row"><small>Фото ${index+1}</small>${photoBusy?"":button("photo-remove/"+index,"×")}</div></div>`).join("")}</div>${photoBusy?`<p role="status">${esc(photoProgress)}</p><progress id="photo-progress" max="100" style="width:100%"></progress>`:button("photo-recognize","Распознать фото ("+photos.length+")",true)}`:""}
+  ${photoError?`<p role="alert" style="color:#a12929">${esc(photoError)}</p>`:""}</section>`;
+}
+function addPhotos(files){
+ if(photoBusy)return;
+ for(const file of files){
+   if(photos.length>=10){photoError="Можно добавить до 10 фотографий за один раз.";break;}
+   if(!file.type.startsWith("image/")||file.size>25_000_000){photoError="Выберите изображение размером до 25 МБ.";continue;}
+   photos.push({file,url:URL.createObjectURL(file)});
+ }
+ render();
+}
+let ocrLibrary;
+function loadLocalOcr(){
+ if(window.Tesseract)return Promise.resolve(window.Tesseract);
+ if(!ocrLibrary)ocrLibrary=new Promise((resolve,reject)=>{
+   const script=document.createElement("script");script.src="./ocr-assets/tesseract.min.js";script.onload=()=>resolve(window.Tesseract);script.onerror=()=>{ocrLibrary=null;reject(Error("Не удалось загрузить локальную модель OCR."));};document.head.append(script);
+ });
+ return ocrLibrary;
+}
+async function preparePhoto(file){
+ const url=URL.createObjectURL(file);
+ try{
+   const img=new Image();img.src=url;await img.decode();
+   const canvas=document.createElement("canvas"),ratio=Math.min(1,2800/Math.max(img.naturalWidth,img.naturalHeight));
+   canvas.width=Math.max(1,Math.round(img.naturalWidth*ratio));canvas.height=Math.max(1,Math.round(img.naturalHeight*ratio));
+   const ctx=canvas.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);
+   return canvas;
+ }finally{URL.revokeObjectURL(url);}
+}
+function parseOcrText(text){
+ const lines=String(text).split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+ const cells=lines.map(x=>x.split(/\t+|\s{2,}|\s*\|\s*/).filter(Boolean));
+ const values=(row,m)=>importFields.map(([key])=>String(row[m[key]]??"").trim());
+ const out=[];let header=null;
+ for(const row of cells){
+   const m=headerMapping(row);
+   if(m.name!==""&&m.serial!==""&&m.registry!==""){header=m;continue;}
+   if(header&&row.length>=2){
+     const result=values(row,header);
+     if(result.some(Boolean))out.push(result);continue;
+   }
+   const line=row.join(" ");
+   const registry=cleanRegistry(line);
+   const explicit=line.match(/(?:заводск[а-яё]*|зав\.?|серийн[а-яё]*|сер\.?|serial(?:\s+number)?|s\s*\/\s*n)\s*(?:(?:номер|№|no\.?|n)\s*)?[:№#\s]*([\p{L}\d][\p{L}\d._\/-]*)/iu);
+   if(registry||explicit){
+     const serial=explicit?cleanSerial(explicit[0]):"";
+     const name=line.replace(/(?:ГРСИ|№\s*Госреестра|Госреестр)\s*[:№]?\s*\d{1,10}\s*[-–—]\s*\d{2,4}/iu,"").replace(explicit?.[0]||"\u0000","").replace(registry||"\u0000","").trim();
+     out.push([name,"",registry,serial]);
+   }
+ }
+ // A single equipment label may have separate name, registry and serial lines.
+ if(!header&&out.length&&out.length<=3&&out.filter(r=>r[2]).length<=1&&out.filter(r=>r[3]).length<=1){
+   const reg=out.find(r=>r[2])?.[2]||"",ser=out.find(r=>r[3])?.[3]||"";
+   const name=lines.find(l=>/[а-яё]{3,}/i.test(l)&&!/(?:заводск|серийн|госреестр|грси|номер|дата|год выпуска)/i.test(l)&&!cleanRegistry(l))||out.find(r=>r[0])?.[0]||"";
+   return [[name,"",reg,ser]];
+ }
+ return out.length?out:lines.length?[[lines.slice(0,3).join(" ").slice(0,200),"","",""]]:[];
+}
+async function recognizePhotos(){
+ if(photoBusy||!photos.length||!authenticated||currentOrg()?.role==="reader")return;
+ if(imported&&!imported.ocrText&&!confirm("Заменить текущий предпросмотр результатом распознавания фотографий?"))return;
+ const previous=imported?.ocrText?imported:null;
+ lookup?.abort();lookup=null;clearTimeout(arshinTimer);arshin.clear();
+ const version=++fileVersion,scope=clientId,batch=[...photos];aiPending=false;aiMessage="";importError="";imported=undefined;photoBusy=true;photoError="";
+ const rows=[],rawTexts=[],failures=[];
+ const current=()=>version===fileVersion&&scope===clientId&&authenticated;
+ let worker;
+ try{
+   photoProgress="Загружаем локальную модель русского и английского языков…";if(location.hash==="#import")render();
+   const lib=await loadLocalOcr();if(!current())return;
+   const base=new URL("./ocr-assets/",location.href).href;
+   worker=await lib.createWorker(["rus","eng"],1,{workerPath:base+"worker.min.js",corePath:base+"core/",langPath:base+"lang/",logger:m=>{if(current()&&m.status==="recognizing text"){const el=$("photo-progress");if(el)el.value=Math.round(m.progress*100);}}});
+   await worker.setParameters({preserve_interword_spaces:"1"});
+   for(let index=0;index<batch.length;index++){
+     if(!current())return;
+     photoProgress="Распознаём фото "+(index+1)+" из "+batch.length+"…";if(location.hash==="#import")render();
+     try{
+       const canvas=await preparePhoto(batch[index].file);if(!current())return;
+       const result=await worker.recognize(canvas);if(!current())return;
+       const raw=result.data.text||"";const parsed=parseOcrText(raw);
+       if(!parsed.length){failures.push(index+1);continue;}
+       rawTexts.push("Фото "+(index+1)+":\n"+raw);rows.push(...parsed);
+     }catch{if(!current())return;failures.push(index+1);}
+   }
+ }catch(error){if(current())photoError=error.message||"Не удалось загрузить OCR.";}
+ finally{if(worker)await worker.terminate().catch(()=>{});}
+ if(!current())return;
+ photoBusy=false;photoProgress="";
+ if(!rows.length){imported=previous||undefined;photoError=photoError||"Не удалось распознать приборы. Попробуйте снять ближе, при хорошем освещении.";if(location.hash==="#import")render();return;}
+ imported={rows:[...(previous?.rows||[importFields.map(([,label])=>label)]),...rows],name:"Фото · распознавание OCR",ocrText:[previous?.ocrText,rawTexts.join("\n\n")].filter(Boolean).join("\n\n"),headerIndex:0,edits:previous?.edits||new Map(),removed:previous?.removed||new Set(),normalized:new Map(),normalizedDone:true};
+ mapping=Object.fromEntries(importFields.map(([key],index)=>[key,index]));
+ for(const p of photos)if(!failures.includes(batch.indexOf(p)+1))URL.revokeObjectURL(p.url);photos=photos.filter(p=>failures.includes(batch.indexOf(p)+1));
+ if(failures.length)photoError="Не удалось прочитать фото: "+failures.join(", ")+". Остальные снимки распознаны; проверьте предпросмотр.";
+ if(location.hash==="#import")render();
+}
 function importScreen() {
-  return heading("Импорт приборов","Загрузите реестр из Excel, CSV, Word или PDF.")+
+  return heading("Импорт приборов","Загрузите реестр из файла или сфотографируйте приборы.")+
     `<section class="panel drop" id="drop"><h2>Выберите или перетащите файл</h2><p class="muted">XLSX, CSV, DOC, DOCX или PDF, до 10 МБ. Заголовки определяются автоматически. Из XLSX читается первый лист.</p>
     <input type="file" id="importFile" accept=".xlsx,.csv,.doc,.docx,.pdf" aria-label="Файл реестра"></section>
+    ${photoPanel()}
     ${importError?`<p role="alert" class="panel late">${esc(importError)}</p>`:""}
     ${imported?`${!aiPending&&["name","registry","serial"].some(key=>mapping[key]==="")?`<section class="panel"><div class="row"><h2>Сопоставление столбцов</h2>${aiPending?'<span class="muted" role="status">Распознавание ИИ…</span>':button("recognize-import","Распознать столбцы с ИИ")}</div><p>${esc(imported.name)}</p><label>Строка заголовков<select id="importHeader">${imported.rows.slice(0,40).map((row,index)=>`<option value="${index}" ${index===imported.headerIndex?"selected":""}>${index+1} · ${esc(Array.from(row).filter(Boolean).join(" | ").slice(0,160))}</option>`).join("")}</select></label><p class="muted" role="status">${esc(aiMessage||"ИИ анализирует только названия столбцов. Перед импортом проверьте соответствия.")}</p><div class="grid">
     ${importFields.map(([key,label])=>`<label>${label}${key!=="model"?" *":""}<select data-map="${key}"><option value="">Пропустить</option>
     ${Array.from(imported.rows[imported.headerIndex],(title,index)=>`<option value="${index}" ${mapping[key]===index?"selected":""}>${esc(title||"Столбец "+(index+1))}</option>`).join("")}</select></label>`).join("")}</div></section>`:""}
-    <section class="panel"><h2>Предпросмотр</h2><p class="muted">${esc(imported.name)}</p><div id="review">${importReview()}</div></section>`:""}`;
+    <section class="panel"><h2>Предпросмотр</h2><p class="muted">${esc(imported.name)}</p>${imported.ocrText?`<details><summary>Исходный распознанный текст</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(imported.ocrText)}</pre></details>`:""}<div id="review">${importReview()}</div></section>`:""}`;
 }
 async function selectFile(file) {
-  if(!file) return;
+  if(!file||photoBusy) return;
+  clearPhotos();
   lookup?.abort();
   lookup = null;
   arshin.clear();
@@ -595,6 +699,8 @@ document.addEventListener("click",event=>{
   const {arg} = route();
   const i = state.instruments.find(item=>item.id===arg);
   const actions = {
+    "photo-recognize":recognizePhotos,
+    "photo-remove":()=>{if(photoBusy)return;const index=Number(key);if(!Number.isInteger(index)||!photos[index])return;URL.revokeObjectURL(photos[index].url);photos.splice(index,1);photoError="";render();},
     "check-instrument-arshin":async()=>{
       if(!i?.registry||!i?.serial){notify("Укажите номер Госреестра и заводской номер.");return;}
       const scope=clientId;target.disabled=true;target.textContent="Проверяем в Аршине…";
@@ -685,6 +791,7 @@ document.addEventListener("input",event=>{
 document.addEventListener("change",event=>{
   const input=event.target;
   if(input.id==="importFile") selectFile(input.files[0]);
+  if(input.id==="photoCapture"||input.id==="photoFiles")addPhotos(input.files);
   if(input.id==="registerStatus"){registerStatus=input.value;pageNumber=0;refreshRegister();}
   if(input.id==="pageSize"){pageSize=Number(input.value);pageNumber=0;refreshRegister();}
   if(input.dataset.column){
