@@ -10,6 +10,16 @@
 <title>Личный кабинет | АЛИРА</title>
 <link rel="stylesheet" href="./style.css?v=onboarding-20261210">
 <script type="module" src="./cabinet-authenticated.js?v=20261211-ocr-local"></script>
+<style>
+/* Keep every permitted navigation item visible, including in narrow PWA windows. */
+body:not(.auth-mode) header nav { flex-wrap:wrap; overflow:visible; border-radius:16px; }
+body:not(.auth-mode) header nav a { flex:0 0 auto; }
+@media (max-width: 1050px) {
+  body:not(.auth-mode) header { display:grid; grid-template-columns:1fr auto; gap:12px; }
+  body:not(.auth-mode) header nav { grid-column:1/-1; grid-row:2; width:100%; justify-content:flex-start; }
+  body:not(.auth-mode) header .account { grid-column:2; grid-row:1; }
+}
+</style>
 </head>
 <body>
 <header><a class="brand" href="#instruments"><img src="/logo-new.png" width="28" height="28" alt=""> АЛИРА</a>
