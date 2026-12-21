@@ -244,7 +244,14 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const product = products.find((item: any) => canonicalCatalogSegment(String(item.id || "")) === lastSlugPart);
   if (product) {
     const productName = cleanMetaText(product.name) || "Средство измерений";
-    const title = productName + " — купить, поставка | АЛИРА";
+    const model = cleanMetaText(product.model) ||
+      (canonicalCatalogSegment(String(product.id || "")) === "kombinirovannyj-kontroller-skrembler-polyarizatsii-epx1000" ? "EPX1000" : "");
+    const escapedModel = model.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const remainingName = model ? productName.replace(new RegExp(escapedModel, "i"), "").replace(/\s+/g, " ").trim() : "";
+    const titleName = model && remainingName && productName.toLowerCase().includes(model.toLowerCase())
+      ? `${model} — ${remainingName}`
+      : productName;
+    const title = titleName + " — купить, поставка | АЛИРА";
     const description = getProductMetaDescription(product);
     const productCanonical = "/catalog/" + [getCanonicalCategoryPath(String(product.categoryId || ""), categories), canonicalCatalogSegment(String(product.id))].filter(Boolean).join("/");
 

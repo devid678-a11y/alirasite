@@ -943,7 +943,14 @@ export default function RegistryPage() {
     <Suspense fallback={
       <div className={styles.page}>
         <div className={styles.container}>
-          <p style={{ color: 'var(--text-muted)' }}>Загрузка страницы реестра...</p>
+          <h1 className={styles.title}>Реестр средств измерений. Госреестр СИ</h1>
+          <p className={styles.subtitle}>Поиск сведений об утверждённых типах средств измерений и результатах поверки во ФГИС «АРШИН».</p>
+          <form action="/registry" method="get" className={styles.searchBox}>
+            <label htmlFor="registry-initial-search">Модель прибора или номер в Госреестре</label>
+            <input id="registry-initial-search" name="q" className={styles.searchInput} placeholder="Например, 85208-22" />
+            <input type="hidden" name="mode" value="grsi" />
+            <button type="submit" className={styles.btnSearch}>Найти</button>
+          </form>
         </div>
       </div>
     }>

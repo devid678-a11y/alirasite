@@ -2,6 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { getProducts } from "@/app/actions/cms";
 import omega from "./omega.json";
+import { cleanProductDescription } from "./clean-description";
 
 export async function getPublicCategories() {
   const file = await fs.readFile(path.join(process.cwd(), "src/data/categories.json"), "utf-8");
@@ -30,5 +31,8 @@ export async function getPublicProducts() {
       });
     }
   }
-  return [...byId.values()];
+  return [...byId.values()].map((product) => {
+    if (typeof product.description !== "string" || !/ллс/i.test(product.description)) return product;
+    return { ...product, description: cleanProductDescription(product.description) };
+  });
 }

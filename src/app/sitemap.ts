@@ -2,6 +2,7 @@ import { verificationCategories } from "./services/verification/category-data";
 import { MetadataRoute } from "next";
 import { getPublicCategories, getPublicProducts } from "@/catalog-data/public-catalog";
 import { canonicalCatalogSegment, getCanonicalCategoryPath } from "./catalog/catalog-utils";
+import { brandDirectory, matchesBrand } from "@/catalog-data/brands";
 
 const getCategoryPath = getCanonicalCategoryPath;
 export const dynamic = "force-dynamic";
@@ -56,6 +57,15 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   let productRoutes: MetadataRoute.Sitemap = [];
   try {
     const products = await getPublicProducts();
+    for (const brand of brandDirectory) {
+      if (products.some((product: any) => matchesBrand(product, brand.terms))) {
+        staticRoutes.push({
+          url: `${baseUrl}/brands/${brand.id}`,
+          changeFrequency: "daily" as const,
+          priority: 0.8,
+        });
+      }
+    }
     productRoutes = products.filter((p: any) => p?.id).map((p: any) => {
       const rawCategory = p.categoryId || p.category;
       const targetCategoryId = typeof rawCategory === "string" ? rawCategory : rawCategory?.id || rawCategory?.uid || rawCategory?.documentId;

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { CheckCircle2, Clock, FileText, Download, Eye } from "lucide-react";
 import { useModal } from "@/context/ModalContext";
 import styles from "./page.module.css";
+import { brandDirectory, matchesBrand } from "@/catalog-data/brands";
 
 type ProductTable = {
   title: string;
@@ -100,6 +101,7 @@ export default function ProductDetailClient({
     product.brand.trim() && 
     product.brand.trim().toLowerCase() !== "unknown"
   );
+  const linkedBrand = brandDirectory.find((brand) => matchesBrand(product, brand.terms));
 
   return (
     <div className={styles.productDetail}>
@@ -130,7 +132,7 @@ export default function ProductDetailClient({
         </div>
 
         <div className={styles.infoArea}>
-          {hasValidBrand && <div className={styles.brand}>{product.brand}</div>}
+          {hasValidBrand && <div className={styles.brand}>{linkedBrand ? <Link href={`/brands/${linkedBrand.id}`}>{product.brand}</Link> : product.brand}</div>}
           <h1 className={styles.title}>{displayName}</h1>
           
           <div className={styles.metaRow}>

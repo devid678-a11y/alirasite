@@ -24,7 +24,7 @@ export default function RegistryDetailClient({ data, slug }: RegistryDetailClien
   const [activeTab, setActiveTab] = useState<"general" | "specs" | "package" | "docs">("general");
 
   const gosnum = data.specs?.["Номер в госреестре"] || slug.split("-")[0] || "ГРСИ";
-  const mpi = data.specs?.["МПИ (интервал между поверками)"] || "1 год";
+  const mpi = data.specs?.["МПИ (интервал между поверками)"] || "Не указан";
 
   const hasTechSpecs = Object.keys(data.techSpecs || {}).length > 0;
   const hasPackage = Object.keys(data.packageItems || {}).length > 0;

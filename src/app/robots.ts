@@ -11,6 +11,8 @@ export default function robots(): MetadataRoute.Robots {
         "/admin",
         "/admin/*",
         "/api/*",
+        "/cabinet-preview/",
+        "/template-preview/",
       ],
     },
     sitemap: `${baseUrl}/sitemap.xml`,
