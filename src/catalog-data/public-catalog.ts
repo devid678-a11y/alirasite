@@ -12,6 +12,23 @@ export async function getPublicCategories() {
 
 export async function getPublicProducts() {
   const products = (await getProducts()) || [];
-  const existingIds = new Set(products.map((product: { id: string }) => product.id));
-  return [...products, ...omega.products.filter((product: { id: string }) => !existingIds.has(product.id))];
+  const byId = new Map<string, any>(products.map((product: { id: string }) => [product.id, product]));
+  for (const product of omega.products) {
+    const existing = byId.get(product.id);
+    if (!existing) {
+      byId.set(product.id, product);
+    } else if (product.id === "rentgenovskiy-apparat-mart-250") {
+      // The listing already existed before the import. Keep its CMS data and add the supplier gallery and documents.
+      byId.set(product.id, {
+        ...existing,
+        brand: existing.brand && existing.brand.toLowerCase() !== "unknown" ? existing.brand : product.brand,
+        description: existing.description || product.description,
+        images: [...new Set([existing.image, ...product.images].filter(Boolean))],
+        tables: product.tables,
+        docs: product.docs,
+        registry: product.registry,
+      });
+    }
+  }
+  return [...byId.values()];
 }

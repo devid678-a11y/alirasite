@@ -1,3 +1,5 @@
+import catalogRedirects from "./src/catalog-data/catalog-redirects.json";
+
 /** @type {import('next').NextConfig} */
 const legacyCatalogRedirectSources = [
     "/catalog/lls-elementy-upravleniya-izlucheniem/lls-elektroopticheskie-modulyatory/lls-amplitudnye-volokonnye-modulyatory/lls-modulyator-intensivnosti-serii-mx2000-ln-01-dlya-chastoty-1-ggts-i-dliny-volny-2000-nm",
@@ -38,11 +40,18 @@ const nextConfig = {
   // Render route-specific titles and descriptions in the initial HTML head.
   htmlLimitedBots: /.*/,
   async redirects() {
-    return legacyCatalogRedirectSources.map((source) => ({
-      source,
-      destination: source.replace(/(^|\/)lls-/gi, "$1"),
-      permanent: true,
-    }));
+    return [
+      ...legacyCatalogRedirectSources.map((source) => ({
+        source,
+        destination: source.replace(/(^|\/)lls-/gi, "$1"),
+        permanent: true,
+      })),
+      ...Object.entries(catalogRedirects).map(([source, destination]) => ({
+        source,
+        destination,
+        statusCode: 301,
+      })),
+    ];
   },
   // Keep each production build in a fresh directory. The PM2 process runs as root,
   // while deployment builds run as alira-deploy; isolating outputs avoids ownership conflicts.
