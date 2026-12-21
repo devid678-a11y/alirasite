@@ -40,6 +40,65 @@
   box-shadow: 0 4px 16px rgba(23, 59, 105, 0.04);
 }
 
+.gallery {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 10px 2px 2px;
+}
+
+.gallery button {
+  width: 68px;
+  height: 68px;
+  flex: 0 0 68px;
+  border: 1px solid #d9e3ef;
+  border-radius: 10px;
+  background: white;
+  padding: 4px;
+  cursor: pointer;
+}
+
+.gallery button[aria-pressed="true"] {
+  border-color: #2c66b0;
+  box-shadow: inset 0 0 0 1px #2c66b0;
+}
+
+.gallery img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.importedDescription {
+  white-space: pre-line;
+}
+
+.importedTable {
+  margin-top: 24px;
+}
+
+.tableScroll {
+  margin-top: 12px;
+  overflow-x: auto;
+}
+
+.tableScroll table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.tableScroll th,
+.tableScroll td {
+  border: 1px solid #d9e3ef;
+  padding: 10px 12px;
+  text-align: left;
+  white-space: pre-line;
+}
+
+.tableScroll th {
+  background: #f7f9fc;
+}
+
 .productImg {
   max-width: 100%;
   max-height: 400px;

@@ -3,13 +3,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronRight } from "lucide-react";
-import fs from "fs/promises";
-import path from "path";
 import { ProductCard } from "@/components/ProductCard";
 import ProductDetailClient from "../[category]/[id]/ProductDetailClient";
 import styles from "./page.module.css";
 import { canonicalCatalogSegment, getCanonicalCategoryPath } from "../catalog-utils";
-import { getProducts as getCmsProducts, getDocs as getCmsDocs } from "@/app/actions/cms";
+import { getDocs as getCmsDocs } from "@/app/actions/cms";
+import { getPublicCategories, getPublicProducts } from "@/catalog-data/public-catalog";
 
 
 function isUsefulImage(image: unknown): boolean {
@@ -80,8 +79,7 @@ function findCategoryForSlug(slug: string[], categories: any[]): any | undefined
 }
 async function getCategories() {
   try {
-    const fileData = await fs.readFile(path.join(process.cwd(), "src", "data", "categories.json"), "utf-8");
-    return JSON.parse(fileData);
+    return await getPublicCategories();
   } catch (e) {
     return [];
   }
@@ -223,7 +221,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   if (category) {
     let products: any[] = [];
     try {
-      products = (await getCmsProducts()) || [];
+      products = (await getPublicProducts()) || [];
     } catch {
       products = [];
     }
@@ -242,7 +240,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     };
   }
 
-  const products = await getCmsProducts();
+  const products = await getPublicProducts();
   const product = products.find((item: any) => canonicalCatalogSegment(String(item.id || "")) === lastSlugPart);
   if (product) {
     const productName = cleanMetaText(product.name) || "Средство измерений";
@@ -282,10 +280,10 @@ export default async function CatalogSlugPage({ params }: { params: Promise<{ sl
     const subCategories = categories.filter((c: any) => c.parentId === categoryCandidate.id);
     const needsProductImages = subCategories.some((category: any) => !findCategoryImage(String(category.id), categories));
     if (subCategories.length === 0 || needsProductImages) {
-      products = (await getCmsProducts()) || [];
+      products = (await getPublicProducts()) || [];
     }
   } else {
-    [products, allDocs] = await Promise.all([getCmsProducts(), getCmsDocs()]);
+    [products, allDocs] = await Promise.all([getPublicProducts(), getCmsDocs()]);
     product = products.find((p: any) =>
       canonicalCatalogSegment(String(p.id || "")) === canonicalCatalogSegment(lastSlugPart)
     );
@@ -295,10 +293,10 @@ export default async function CatalogSlugPage({ params }: { params: Promise<{ sl
   
   if (product) {
     // Render product detail
-    const productDocs = allDocs.filter((d: any) => 
+    const productDocs = [...(product.docs || []), ...allDocs.filter((d: any) =>
       d.productId === product.id || 
       (d.title && product.name && d.title.toLowerCase().includes(product.name.toLowerCase()))
-    );
+    )];
 
     // Build breadcrumbs for product
     const breadcrumbs = [{ title: "Каталог", href: "/catalog" }];
@@ -345,7 +343,7 @@ export default async function CatalogSlugPage({ params }: { params: Promise<{ sl
       <div className={styles.page}>
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(productJsonLd) }}
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(productJsonLd).replace(/</g, "\\u003c") }}
         />
         <div className={styles.container}>
           <nav className={styles.breadcrumbs}>

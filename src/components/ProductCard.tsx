@@ -20,6 +20,7 @@ interface ProductCardProps {
     isNew?: boolean;
     category?: string;
     categoryId?: string;
+    categoryPath?: string;
     image?: string;
   };
 }
@@ -31,7 +32,7 @@ function getProductPath(categoryId: string | undefined, fallbackCategory: string
 }
 
 export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
-  const productPath = getProductPath(product.categoryId, product.category);
+  const productPath = product.categoryPath || getProductPath(product.categoryId, product.category);
   const productHref = `/catalog/${productPath}/${canonicalCatalogSegment(String(product.id))}`;
   
   // Only display brand if it exists and is not "unknown"
@@ -91,7 +92,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
 
       <div className={styles.footer}>
         <div>
-          <div className={styles.price}>{product.price}</div>
+          {product.price && <div className={styles.price}>{product.price}</div>}
           <div className={`${styles.stock} ${product.inStock ? styles.inStock : styles.outOfStock}`}>
             {product.inStock ? (
               <><CheckCircle2 size={14} /> В наличии на складе</>

@@ -6,6 +6,37 @@ import { CheckCircle2, Clock, FileText, Download, Eye } from "lucide-react";
 import { useModal } from "@/context/ModalContext";
 import styles from "./page.module.css";
 
+type ProductTable = {
+  title: string;
+  rows: { text: string; header: boolean; columns: number; rows: number }[][];
+};
+
+function ProductTables({ tables }: { tables: ProductTable[] }) {
+  return tables.map((table, tableIndex) => (
+    <section key={tableIndex} className={styles.importedTable}>
+      {table.title && <h4>{table.title}</h4>}
+      <div className={styles.tableScroll}>
+        <table aria-label={table.title || "Характеристики"}>
+          <tbody>
+            {table.rows.map((row, rowIndex) => (
+              <tr key={rowIndex}>
+                {row.map((cell, cellIndex) => {
+                  const Tag = cell.header ? "th" : "td";
+                  return (
+                    <Tag key={cellIndex} colSpan={cell.columns} rowSpan={cell.rows}>
+                      {cell.text}
+                    </Tag>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  ));
+}
+
 export default function ProductDetailClient({ 
   product, 
   docs, 
@@ -16,6 +47,9 @@ export default function ProductDetailClient({
   category: string;
 }) {
   const [activeTab, setActiveTab] = useState("desc");
+  const [selectedImage, setSelectedImage] = useState<string>();
+  const images: string[] = product.images || [];
+  const tables: ProductTable[] = product.tables || [];
   const { openModal } = useModal();
   const [previewDocUrl, setPreviewDocUrl] = useState<string | null>(null);
 
@@ -26,8 +60,10 @@ export default function ProductDetailClient({
 
   // Resolve fields dynamically depending on active variant selection
   const displayName = activeVariant ? product.name : product.name;
-  const displayImage = (activeVariant && activeVariant.image) || product.image;
-  const displayPrice = (activeVariant && activeVariant.price) || product.price;
+  const displayImage = selectedImage || (activeVariant && activeVariant.image) || product.image;
+  const displayPrice = product.sourceUrl
+    ? activeVariant?.price ?? product.price
+    : activeVariant?.price || product.price;
   const displaySpecs = activeVariant && activeVariant.specs ? { ...product.specs, ...activeVariant.specs } : product.specs;
 
   // Extract all unique selected spec keys for selectors
@@ -68,12 +104,29 @@ export default function ProductDetailClient({
   return (
     <div className={styles.productDetail}>
       <div className={styles.topSection}>
-        <div className={styles.imageArea}>
-          <img 
-            src={displayImage || "/product_placeholder.svg"} 
-            alt={product.name} 
-            className={styles.productImg}
-          />
+        <div>
+          <div className={styles.imageArea}>
+            <img
+              src={displayImage || "/product_placeholder.svg"}
+              alt={product.name}
+              className={styles.productImg}
+            />
+          </div>
+          {images.length > 1 && (
+            <div className={styles.gallery} aria-label="Фотографии товара">
+              {images.map((image, index) => (
+                <button
+                  key={image}
+                  type="button"
+                  aria-label={`Показать фото ${index + 1}`}
+                  aria-pressed={displayImage === image}
+                  onClick={() => setSelectedImage(image)}
+                >
+                  <img src={image} alt="" loading="lazy" />
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         <div className={styles.infoArea}>
@@ -122,7 +175,7 @@ export default function ProductDetailClient({
             </div>
           )}
 
-          <div className={styles.price}>{displayPrice}</div>
+          {displayPrice && <div className={styles.price}>{displayPrice}</div>}
 
           <div className={styles.actions}>
             <button
@@ -155,7 +208,9 @@ export default function ProductDetailClient({
           {activeTab === "desc" && (
             <div>
               <h3>Общее описание</h3>
-              <p style={{ marginTop: 16 }}>{product.description}</p>
+              <p className={product.sourceUrl ? styles.importedDescription : undefined} style={{ marginTop: 16 }}>
+                {product.description || (product.sourceUrl ? "Описание уточняется по запросу." : "")}
+              </p>
               {product.applications && product.applications.length > 0 && (
                 <>
                   <h3 style={{ marginTop: 32, marginBottom: 16 }}>Применение</h3>
@@ -183,15 +238,21 @@ export default function ProductDetailClient({
                     ))}
                   </tbody>
                 </table>
-              ) : (
+              ) : tables.length === 0 && (
                 <p style={{ marginTop: 16 }}>Характеристики уточняются при запросе спецификации.</p>
               )}
+              <ProductTables tables={tables} />
             </div>
           )}
 
           {activeTab === "grsi" && (
             <div>
               <h3>Метрологическое обеспечение и поверка</h3>
+              {product.registry?.map((entry: { url: string; name: string }) => (
+                <p key={entry.url} style={{ marginTop: 16 }}>
+                  ГРСИ № <a href={entry.url} target="_blank" rel="noopener noreferrer">{entry.name}</a>
+                </p>
+              ))}
               <p style={{ marginTop: 16 }}>
                 ООО «Алира» организует первичную и периодическую поверку данного типа оборудования в аккредитованной лаборатории с официальным внесением сведений во ФГИС «АРШИН».
               </p>

@@ -1,9 +1,7 @@
 import { verificationCategories } from "./services/verification/category-data";
 import { MetadataRoute } from "next";
-import { getProducts } from "@/app/actions/cms";
+import { getPublicCategories, getPublicProducts } from "@/catalog-data/public-catalog";
 import { canonicalCatalogSegment, getCanonicalCategoryPath } from "./catalog/catalog-utils";
-import fs from "fs/promises";
-import path from "path";
 
 const getCategoryPath = getCanonicalCategoryPath;
 export const dynamic = "force-dynamic";
@@ -38,8 +36,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Read categories and products from files
   let categories: any[] = [];
   try {
-    const fileData = await fs.readFile(path.join(process.cwd(), "src", "data", "categories.json"), "utf-8");
-    categories = JSON.parse(fileData);
+    categories = await getPublicCategories();
   } catch (e) {
     console.error("Sitemap category read error:", e);
   }
@@ -58,7 +55,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // 3. Dynamic Products
   let productRoutes: MetadataRoute.Sitemap = [];
   try {
-    const products = await getProducts();
+    const products = await getPublicProducts();
     productRoutes = products.filter((p: any) => p?.id).map((p: any) => {
       const rawCategory = p.categoryId || p.category;
       const targetCategoryId = typeof rawCategory === "string" ? rawCategory : rawCategory?.id || rawCategory?.uid || rawCategory?.documentId;

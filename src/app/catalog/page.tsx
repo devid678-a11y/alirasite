@@ -1,9 +1,7 @@
 import React from "react";
 import Link from "next/link";
-import fs from "fs/promises";
-import path from "path";
 import styles from "./page.module.css";
-import { getProducts } from "@/app/actions/cms";
+import { getPublicCategories, getPublicProducts } from "@/catalog-data/public-catalog";
 import SearchBar from "./SearchBar";
 import { ProductCard } from "@/components/ProductCard";
 import { canonicalCatalogSegment } from "./catalog-utils";
@@ -81,9 +79,8 @@ export default async function CatalogIndex({
   const resolvedSearchParams = await searchParams;
   const query = resolvedSearchParams.q || "";
 
-  const fileData = await fs.readFile(path.join(process.cwd(), "src", "data", "categories.json"), "utf-8");
-  const allCategories = JSON.parse(fileData);
-  const allProducts = query.trim() ? (await getProducts()) || [] : [];
+  const allCategories = await getPublicCategories();
+  const allProducts = query.trim() ? (await getPublicProducts()) || [] : [];
   
   const rootCategories = allCategories.filter((c: any) => !c.parentId);
 
