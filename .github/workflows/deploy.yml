@@ -113,6 +113,12 @@ jobs:
             fi
           done
 
+          available_kib="$(df -Pk . | awk 'NR == 2 { print $4 }')"
+          if [ "${available_kib:-0}" -lt 1572864 ]; then
+            echo "Not enough free disk space for a safe build: ${available_kib:-0} KiB available; need at least 1572864 KiB" >&2
+            exit 1
+          fi
+
           # The old Next process runs as root. Build into an isolated directory so it
           # cannot write into the files currently used by the live process.
           if [ -d .next ] && [ ! -L .next ]; then
@@ -130,6 +136,8 @@ jobs:
 
           npm install --package-lock-only --ignore-scripts --no-audit --no-fund
           npm ci
+          # Keep the package cache from accumulating between production releases.
+          npm cache clean --force || true
           NEXT_DIST_DIR="$build_dir" npm run build
           test -f "$build_dir/standalone/server.js"
 

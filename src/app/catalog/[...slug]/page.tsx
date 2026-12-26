@@ -1,7 +1,7 @@
 import React from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { ChevronRight } from "lucide-react";
 import { ProductCard } from "@/components/ProductCard";
 import ProductDetailClient from "../[category]/[id]/ProductDetailClient";
@@ -77,6 +77,14 @@ function findCategoryForSlug(slug: string[], categories: any[]): any | undefined
     getCanonicalCategoryPath(String(item.id || ""), categories) === requestedPath
   );
 }
+
+function getProductCanonicalPath(product: any, categories: any[]): string {
+  return [
+    getCanonicalCategoryPath(String(product.categoryId || ""), categories),
+    canonicalCatalogSegment(String(product.id || "")),
+  ].filter(Boolean).join("/");
+}
+
 async function getCategories() {
   try {
     return await getPublicCategories();
@@ -253,7 +261,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
       : productName;
     const title = titleName + " — купить, поставка | АЛИРА";
     const description = getProductMetaDescription(product);
-    const productCanonical = "/catalog/" + [getCanonicalCategoryPath(String(product.categoryId || ""), categories), canonicalCatalogSegment(String(product.id))].filter(Boolean).join("/");
+    const productCanonical = "/catalog/" + getProductCanonicalPath(product, categories);
 
     return {
       title: { absolute: title },
@@ -299,6 +307,12 @@ export default async function CatalogSlugPage({ params }: { params: Promise<{ sl
   // Product pages need product and document data; category pages avoid loading documents.
   
   if (product) {
+    const canonicalProductPath = getProductCanonicalPath(product, categories);
+    const requestedProductPath = slug.map(canonicalCatalogSegment).join("/");
+    if (canonicalProductPath && requestedProductPath !== canonicalProductPath) {
+      permanentRedirect(`/catalog/${canonicalProductPath}`);
+    }
+
     // Render product detail
     const productDocs = [...(product.docs || []), ...allDocs.filter((d: any) =>
       d.productId === product.id || 
@@ -321,36 +335,22 @@ export default async function CatalogSlugPage({ params }: { params: Promise<{ sl
     }
     breadcrumbs.push({ title: product.name, href: "#" });
 
-    const productJsonLd = {
+    const pageJsonLd = {
       "@context": "https://schema.org",
-      "@graph": [
-        {
-          "@type": "BreadcrumbList",
-          "itemListElement": breadcrumbs.map((crumb, idx) => ({
-            "@type": "ListItem",
-            "position": idx + 1,
-            "name": crumb.title,
-            "item": crumb.href.startsWith("/") ? `https://xn--80aapko5acgl.xn--p1ai${crumb.href}` : "https://xn--80aapko5acgl.xn--p1ai/catalog"
-          }))
-        },
-        {
-          "@type": "Product",
-          "name": product.name,
-          "image": product.image ? `https://xn--80aapko5acgl.xn--p1ai${product.image}` : "https://xn--80aapko5acgl.xn--p1ai/product_placeholder.svg",
-          "description": product.description || product.name,
-          "brand": {
-            "@type": "Brand",
-            "name": product.brand || "ООО Алира"
-          }
-        }
-      ]
+      "@type": "BreadcrumbList",
+      "itemListElement": breadcrumbs.map((crumb, idx) => ({
+        "@type": "ListItem",
+        "position": idx + 1,
+        "name": crumb.title,
+        "item": crumb.href.startsWith("/") ? `https://xn--80aapko5acgl.xn--p1ai${crumb.href}` : "https://xn--80aapko5acgl.xn--p1ai/catalog"
+      }))
     };
 
     return (
       <div className={styles.page}>
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(productJsonLd).replace(/</g, "\\u003c") }}
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(pageJsonLd).replace(/</g, "\\u003c") }}
         />
         <div className={styles.container}>
           <nav className={styles.breadcrumbs}>
