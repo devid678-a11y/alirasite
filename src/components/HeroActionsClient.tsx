@@ -22,13 +22,14 @@ export const HeroActionsClient: React.FC = () => {
       const formData = new FormData();
       formData.append("file", file);
       const fileRes = await uploadFile(formData);
-      await saveSubmission({
+      const res = await saveSubmission({
         type: "specification_upload",
         phone: phone,
         attachedFile: { name: file.name, url: fileRes.url, size: fileRes.size },
         date: new Date().toISOString()
       });
-      if (typeof window !== "undefined" && (window as any).ym) {
+      if (!res.success) throw new Error("Не удалось сохранить заявку");
+      if (!res.spam && typeof window !== "undefined" && (window as any).ym) {
         (window as any).ym(98916872, 'reachGoal', 'form_submit');
       }
       setSubmitted(true);

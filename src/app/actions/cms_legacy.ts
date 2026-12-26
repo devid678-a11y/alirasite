@@ -1,6 +1,7 @@
 "use server";
 
 import fs from "fs/promises";
+import { storeSubmission } from "../admin/submissions";
 import path from "path";
 import { revalidatePath } from "next/cache";
 
@@ -183,25 +184,9 @@ export async function savePageData(pageName: string, data: any) {
   return { success: true };
 }
 
-const SUBMISSIONS_FILE = "./src/data/submissions.json";
-
-export async function saveSubmission(data: any) {
-  let submissions = [];
-  try {
-    const fileData = await fs.readFile(SUBMISSIONS_FILE, "utf-8");
-    submissions = JSON.parse(fileData);
-  } catch (e) {
-    // File may not exist yet
-  }
-  submissions.push({
-    id: Math.random().toString(36).substring(2, 9),
-    ...data
-  });
-  
-  // Make sure src/data directory exists
-  await fs.mkdir(path.dirname(SUBMISSIONS_FILE), { recursive: true });
-  await fs.writeFile(SUBMISSIONS_FILE, JSON.stringify(submissions, null, 2), "utf-8");
-  return { success: true };
+export async function saveSubmission(data: Record<string, unknown>) {
+  const row = await storeSubmission(data);
+  return { success: true, spam: row.spam };
 }
 
 export async function suggestParty(query: string) {

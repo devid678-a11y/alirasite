@@ -1,6 +1,7 @@
 "use server";
 
 import fs from "fs/promises";
+import { storeSubmission } from "../admin/submissions";
 import path from "path";
 import { revalidatePath } from "next/cache";
 import { canonicalCatalogSegment, getCanonicalCategoryPath } from "@/app/catalog/catalog-utils";
@@ -10,7 +11,6 @@ const PRODUCTS_FILE = "./src/data/products.json";
 const BRANDS_FILE = "./src/data/brands.json";
 const DOCS_FILE = "./src/data/docs.json";
 const PAGES_FILE = "./src/data/pages.json";
-const SUBMISSIONS_FILE = "./src/data/submissions.json";
 
 const DATA_CACHE_TTL_MS = 60_000;
 type DataCacheEntry<T> = { expiresAt: number; promise: Promise<T> };
@@ -474,18 +474,10 @@ async function sendTelegramNotification(data: any) {
   }
 }
 
-export async function saveSubmission(data: any) {
+export async function saveSubmission(data: Record<string, unknown>) {
   try {
-    let submissions = [];
-    const submissionsPath = path.join(process.cwd(), "src", "data", "submissions.json");
-    try {
-      const fileData = await fs.readFile(submissionsPath, "utf-8");
-      submissions = JSON.parse(fileData);
-    } catch (e) { }
-    const newSubmission = { id: Math.random().toString(36).substring(2, 9), ...data };
-    submissions.push(newSubmission);
-    await fs.mkdir(path.dirname(submissionsPath), { recursive: true });
-    await fs.writeFile(submissionsPath, JSON.stringify(submissions, null, 2), "utf-8");
+    const newSubmission = await storeSubmission(data);
+    if (newSubmission.spam) return { success: true, spam: true };
 
     // Send email and Telegram notifications asynchronously without blocking the user request
     sendEmailNotification(newSubmission).catch(err => console.error("Email dispatch error:", err));

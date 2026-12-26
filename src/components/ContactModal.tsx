@@ -169,7 +169,7 @@ export const ContactModal: React.FC = () => {
       }
       
       // Yandex.Metrika goal for form submission
-      if (typeof window !== "undefined" && (window as any).ym) {
+      if (!res.spam && typeof window !== "undefined" && (window as any).ym) {
         (window as any).ym(98916872, 'reachGoal', 'form_submit');
       }
       

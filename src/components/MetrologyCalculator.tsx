@@ -17,7 +17,7 @@ export const MetrologyCalculator: React.FC = () => {
     if (!contact) return;
     setIsSubmitting(true);
     try {
-      await saveSubmission({
+      const res = await saveSubmission({
         type: "quiz_calculator",
         serviceType,
         category,
@@ -25,6 +25,7 @@ export const MetrologyCalculator: React.FC = () => {
         phone: contact,
         date: new Date().toISOString()
       });
+      if (!res.success) throw new Error("Не удалось сохранить заявку");
       setSubmitted(true);
     } catch (err) {
       console.error(err);

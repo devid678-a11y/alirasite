@@ -1,6 +1,6 @@
 import { checkAuth, logoutAdmin } from "@/app/actions/auth";
 import { redirect } from "next/navigation";
-import { loadSubmissions, type Submission } from "./submissions";
+import { isSpam, spamReason, restoreSubmission, loadSubmissions, type Submission } from "./submissions";
 
 export const dynamic = "force-dynamic";
 export const metadata = {
@@ -26,7 +26,7 @@ function submissionFields(submission: Submission) {
     Object.assign(flat, asRecord(submission[key]));
   }
   return Object.entries(flat).filter(([key, value]) =>
-    !["contact", "formData"].includes(key) && value !== undefined && value !== null && value !== ""
+    !["contact", "formData", "spam"].includes(key) && value !== undefined && value !== null && value !== ""
   );
 }
 
@@ -72,11 +72,20 @@ function dateFor(submission: Submission) {
   return date.toLocaleString("ru-RU", { timeZone: "Europe/Moscow" });
 }
 
-export default async function AdminPage() {
+async function restore(form: FormData) {
+  "use server";
+  if (!(await checkAuth())) redirect("/admin/login");
+  await restoreSubmission(String(form.get("id")));
+  redirect("/admin");
+}
+
+export default async function AdminPage({ searchParams }: { searchParams: Promise<{ folder?: string }> }) {
   if (!(await checkAuth())) redirect("/admin/login");
 
   const submissions = await loadSubmissions();
-  const newestFirst = [...submissions].reverse();
+  const spamFolder = (await searchParams).folder === "spam";
+  const spamCount = submissions.filter(isSpam).length;
+  const newestFirst = submissions.filter(row => isSpam(row) === spamFolder).reverse();
 
   return (
     <main style={{ minHeight: "100vh", background: "#f3f7fc", padding: "28px 18px 56px", fontFamily: "Arial, sans-serif", color: "#18283d" }}>
@@ -85,10 +94,11 @@ export default async function AdminPage() {
           <div>
             <div style={{ color: "#1674c8", fontSize: 13, fontWeight: 700, letterSpacing: ".08em", textTransform: "uppercase" }}>ООО «Алира»</div>
             <h1 style={{ margin: "8px 0 4px", fontSize: 30 }}>Заявки с сайта</h1>
-            <p style={{ margin: 0, color: "#66758a" }}>Всего: {submissions.length}</p>
+            <p style={{ margin: 0, color: "#66758a" }}><a href="/admin" aria-current={!spamFolder ? "page" : undefined}>Входящие ({submissions.length - spamCount})</a>
+              {" · "}<a href="/admin?folder=spam" aria-current={spamFolder ? "page" : undefined}>Спам ({spamCount})</a></p>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-            <a href="/admin/export" style={{ display: "inline-block", padding: "10px 13px", border: "1px solid #bfd2e6", borderRadius: 9, background: "#fff", color: "#145e9b", textDecoration: "none", fontWeight: 700 }}>Скачать JSON</a>
+            <a href={spamFolder ? "/admin/export?folder=spam" : "/admin/export"} style={{ display: "inline-block", padding: "10px 13px", border: "1px solid #bfd2e6", borderRadius: 9, background: "#fff", color: "#145e9b", textDecoration: "none", fontWeight: 700 }}>Скачать {spamFolder ? "спам" : "входящие"} (JSON)</a>
             <form action={logoutAdmin}>
               <button type="submit" style={{ padding: "10px 13px", border: "1px solid #bfd2e6", borderRadius: 9, background: "#fff", color: "#334155", fontWeight: 700, cursor: "pointer" }}>Выйти</button>
             </form>
@@ -97,7 +107,7 @@ export default async function AdminPage() {
 
         {newestFirst.length === 0 ? (
           <section style={{ padding: 24, border: "1px solid #dbe4ef", borderRadius: 14, background: "#fff", color: "#66758a" }}>
-            Файл заявок пока пуст или недоступен.
+            В этой папке пока нет заявок.
           </section>
         ) : (
           <section style={{ display: "grid", gap: 12 }}>
@@ -111,6 +121,13 @@ export default async function AdminPage() {
                     <span style={{ color: "#66758a", fontSize: 13, fontWeight: 400 }}>{dateFor(submission)}</span>
                   </summary>
                   <div style={{ borderTop: "1px solid #edf1f6", padding: "8px 0 14px" }}>
+                    {spamFolder && (
+                      <form action={restore} style={{ margin: "10px 0" }}>
+                        <p>{spamReason(submission) || "Отмечено как спам"}</p>
+                        <input type="hidden" name="id" value={String(submission.id)} />
+                        <button type="submit" style={{ padding: "9px 14px", cursor: "pointer" }}>Вернуть во входящие</button>
+                      </form>
+                    )}
                     {submissionFields(submission).map(([key, value]) => (
                       <div key={key} style={{ display: "grid", gridTemplateColumns: "minmax(120px, 190px) 1fr", gap: 12, padding: "8px 0", borderBottom: "1px solid #f1f4f8", overflowWrap: "anywhere" }}>
                         <strong style={{ color: "#526176", fontSize: 13 }}>{labels[key] || key}</strong>

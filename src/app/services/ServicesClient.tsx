@@ -425,7 +425,7 @@ export default function ServicesClient({
       if (res && res.success === false) {
         throw new Error(res.error || "Submission failed");
       }
-      if (typeof window !== "undefined") {
+      if (!res.spam && typeof window !== "undefined") {
         const ymWindow = window as unknown as { ym?: (...args: unknown[]) => void };
         ymWindow.ym?.(98916872, "reachGoal", isVerification ? "verification_form_submit" : "calibration_form_submit");
         ymWindow.ym?.(98916872, "reachGoal", "form_submit");

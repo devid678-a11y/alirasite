@@ -78,7 +78,7 @@ export default function HomeInstrumentListForm() {
         date: new Date().toISOString(),
       });
       if (result?.success === false) throw new Error(result.error || "Не удалось отправить заявку.");
-      if (typeof window !== "undefined") {
+      if (!result.spam && typeof window !== "undefined") {
         const ymWindow = window as unknown as { ym?: (...args: unknown[]) => void };
         ymWindow.ym?.(98916872, "reachGoal", "form_submit");
       }
