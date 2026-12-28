@@ -2,13 +2,20 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { getProducts } from "@/app/actions/cms";
 import omega from "./omega.json";
+import { gtCategories, gtProducts } from "./gt-catalog";
 import { cleanProductDescription } from "./clean-description";
 
 export async function getPublicCategories() {
   const file = await fs.readFile(path.join(process.cwd(), "src/data/categories.json"), "utf-8");
   const categories = JSON.parse(file);
-  const existingIds = new Set(categories.map((category: { id: string }) => category.id));
-  return [...categories, ...omega.categories.filter((category: { id: string }) => !existingIds.has(category.id))];
+  const merged = [...categories];
+  const existingIds = new Set(merged.map((category: { id: string }) => category.id));
+  for (const category of [...omega.categories, ...gtCategories]) {
+    if (existingIds.has(category.id)) continue;
+    merged.push(category);
+    existingIds.add(category.id);
+  }
+  return merged;
 }
 
 export async function getPublicProducts() {
@@ -30,6 +37,9 @@ export async function getPublicProducts() {
         registry: product.registry,
       });
     }
+  }
+  for (const product of gtProducts) {
+    if (!byId.has(product.id)) byId.set(product.id, product);
   }
   return [...byId.values()].map((product) => {
     if (typeof product.description !== "string" || !/ллс/i.test(product.description)) return product;

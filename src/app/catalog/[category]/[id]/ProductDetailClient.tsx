@@ -137,7 +137,9 @@ export default function ProductDetailClient({
           
           <div className={styles.metaRow}>
             <div className={`${styles.stock} ${product.inStock ? styles.inStock : styles.outOfStock}`}>
-              {product.inStock ? (
+              {product.availabilityStatus === "unknown" ? (
+                <><Clock size={16} /> Наличие уточняйте</>
+              ) : product.inStock ? (
                 <><CheckCircle2 size={16} /> В наличии</>
               ) : (
                 <><Clock size={16} /> Под заказ</>

@@ -15,6 +15,7 @@ interface ProductCardProps {
     resolution?: string;
     frequencyRange?: string;
     inStock: boolean;
+    availabilityStatus?: "unknown";
     price: string;
     grsi?: boolean;
     isNew?: boolean;
@@ -94,7 +95,9 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
         <div>
           {product.price && <div className={styles.price}>{product.price}</div>}
           <div className={`${styles.stock} ${product.inStock ? styles.inStock : styles.outOfStock}`}>
-            {product.inStock ? (
+            {product.availabilityStatus === "unknown" ? (
+              <><Clock size={14} /> Наличие уточняйте</>
+            ) : product.inStock ? (
               <><CheckCircle2 size={14} /> В наличии на складе</>
             ) : (
               <><Clock size={14} /> Под заказ</>
