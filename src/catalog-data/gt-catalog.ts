@@ -4,13 +4,13 @@ export const gtCategories: any[] = [
     "id": "geodetic-equipment",
     "name": "Геодезическое оборудование",
     "parentId": null,
-    "image": "/catalog-media/gt/image2.png"
+    "image": "/catalog-media/gt/highres/gt1002rw.webp"
   },
   {
     "id": "geodetic-tachometers",
     "name": "Тахеометры",
     "parentId": "geodetic-equipment",
-    "image": "/catalog-media/gt/image2.png"
+    "image": "/catalog-media/gt/highres/gt1002rw.webp"
   },
   {
     "id": "geodetic-tachometer-accessories",
@@ -20,31 +20,32 @@ export const gtCategories: any[] = [
   {
     "id": "geodetic-gnss",
     "name": "GNSS-оборудование",
-    "parentId": "geodetic-equipment"
+    "parentId": "geodetic-equipment",
+    "image": "/catalog-media/gt/highres/p8global.webp"
   },
   {
     "id": "geodetic-gnss-receivers",
     "name": "GNSS-приёмники",
     "parentId": "geodetic-gnss",
-    "image": "/catalog-media/gt/image4.jpeg"
+    "image": "/catalog-media/gt/highres/p8global.webp"
   },
   {
     "id": "geodetic-gnss-base-stations",
     "name": "Базовые станции GNSS",
     "parentId": "geodetic-gnss",
-    "image": "/catalog-media/gt/image9.png"
+    "image": "/catalog-media/gt/highres/net660i.webp"
   },
   {
     "id": "geodetic-gnss-radios",
     "name": "Радиомодемы GNSS",
     "parentId": "geodetic-gnss",
-    "image": "/catalog-media/gt/image13.png"
+    "image": "/catalog-media/gt/highres/bs005.webp"
   },
   {
     "id": "geodetic-gnss-field-devices",
     "name": "Полевые контроллеры и ПО",
     "parentId": "geodetic-gnss",
-    "image": "/catalog-media/gt/image11.jpeg"
+    "image": "/catalog-media/gt/highres/d5.webp"
   },
   {
     "id": "geodetic-gnss-accessories",
@@ -55,7 +56,7 @@ export const gtCategories: any[] = [
     "id": "geodetic-3d-scanners",
     "name": "Лазерные 3D-сканеры",
     "parentId": "geodetic-equipment",
-    "image": "/catalog-media/gt/image14.png"
+    "image": "/catalog-media/gt/highres/metacam.webp"
   },
   {
     "id": "geodetic-levels-theodolites",
@@ -66,13 +67,13 @@ export const gtCategories: any[] = [
     "id": "geodetic-optical-levels",
     "name": "Оптические нивелиры",
     "parentId": "geodetic-levels-theodolites",
-    "image": "/catalog-media/gt/image15.jpeg"
+    "image": "/catalog-media/gt/highres/sal32.webp"
   },
   {
     "id": "geodetic-level-kits",
     "name": "Комплекты нивелиров",
     "parentId": "geodetic-levels-theodolites",
-    "image": "/catalog-media/gt/image21.png"
+    "image": "/catalog-media/gt/highres/gt32-kit.webp"
   },
   {
     "id": "geodetic-theodolites",
@@ -89,49 +90,49 @@ export const gtCategories: any[] = [
     "id": "geodetic-wooden-tripods",
     "name": "Деревянные штативы",
     "parentId": "geodetic-accessories",
-    "image": "/catalog-media/gt/image25.png"
+    "image": "/catalog-media/gt/highres/sjw20.webp"
   },
   {
     "id": "geodetic-aluminum-tripods",
     "name": "Алюминиевые штативы",
     "parentId": "geodetic-accessories",
-    "image": "/catalog-media/gt/image54.png"
+    "image": "/catalog-media/gt/highres/sja20f.webp"
   },
   {
     "id": "geodetic-survey-poles",
     "name": "Вехи",
     "parentId": "geodetic-accessories",
-    "image": "/catalog-media/gt/image31.jpeg"
+    "image": "/catalog-media/gt/highres/cls25.webp"
   },
   {
     "id": "geodetic-leveling-staves",
     "name": "Нивелирные рейки",
     "parentId": "geodetic-accessories",
-    "image": "/catalog-media/gt/image36.jpeg"
+    "image": "/catalog-media/gt/highres/rail33.webp"
   },
   {
     "id": "geodetic-tribrachs-adapters",
     "name": "Трегеры и адаптеры",
     "parentId": "geodetic-accessories",
-    "image": "/catalog-media/gt/image41.jpeg"
+    "image": "/catalog-media/gt/highres/aj12.webp"
   },
   {
     "id": "geodetic-reflectors-prisms",
     "name": "Отражатели и минипризмы",
     "parentId": "geodetic-accessories",
-    "image": "/catalog-media/gt/image44.jpeg"
+    "image": "/catalog-media/gt/highres/ak18m.webp"
   },
   {
     "id": "geodetic-bipods-tripods",
     "name": "Биподы и триподы",
     "parentId": "geodetic-accessories",
-    "image": "/catalog-media/gt/image51.jpeg"
+    "image": "/catalog-media/gt/highres/bipod.webp"
   },
   {
     "id": "geodetic-measuring-wheels",
     "name": "Дорожные колёса",
     "parentId": "geodetic-accessories",
-    "image": "/catalog-media/gt/image55.png"
+    "image": "/catalog-media/gt/highres/wheel.webp"
   }
 ];
 
@@ -152,7 +153,13 @@ export const gtProducts: any[] = [
       "Дисплей": "монохромный ЖК, с двух сторон прибора",
       "Интерфейсы": "Bluetooth, USB"
     },
-    "image": "/catalog-media/gt/image2.png",
+    "image": "/catalog-media/gt/highres/gt1002rw.webp",
+    "images": [
+      "/catalog-media/gt/highres/gt1002rw.webp",
+      "/catalog-media/gt/highres/gt1002rw-2.webp",
+      "/catalog-media/gt/highres/gt1002rw-3.webp",
+      "/catalog-media/gt/highres/gt1002rw-4.webp"
+    ],
     "categoryPath": "geodetic-equipment/geodetic-tachometers"
   },
   {
@@ -172,7 +179,12 @@ export const gtProducts: any[] = [
       "Дисплей": "цветной сенсорный LCD, 5″, с двух сторон прибора",
       "Интерфейсы": "GSM, Bluetooth, Wi-Fi, USB"
     },
-    "image": "/catalog-media/gt/image3.png",
+    "image": "/catalog-media/gt/highres/gt362r10.webp",
+    "images": [
+      "/catalog-media/gt/highres/gt362r10.webp",
+      "/catalog-media/gt/highres/gt362r10-2.webp",
+      "/catalog-media/gt/highres/gt362r10-3.webp"
+    ],
     "categoryPath": "geodetic-equipment/geodetic-tachometers"
   },
   {
@@ -185,6 +197,7 @@ export const gtProducts: any[] = [
     "price": "11 990 ₽",
     "description": "",
     "specs": {},
+    "image": "/catalog-media/gt/highres/battery-bdc25h.webp",
     "categoryPath": "geodetic-equipment/geodetic-tachometers/geodetic-tachometer-accessories"
   },
   {
@@ -197,6 +210,7 @@ export const gtProducts: any[] = [
     "price": "11 990 ₽",
     "description": "",
     "specs": {},
+    "image": "/catalog-media/gt/highres/battery-li50.webp",
     "categoryPath": "geodetic-equipment/geodetic-tachometers/geodetic-tachometer-accessories"
   },
   {
@@ -209,6 +223,7 @@ export const gtProducts: any[] = [
     "price": "12 990 ₽",
     "description": "",
     "specs": {},
+    "image": "/catalog-media/gt/highres/charger-3p10.webp",
     "categoryPath": "geodetic-equipment/geodetic-tachometers/geodetic-tachometer-accessories"
   },
   {
@@ -227,7 +242,12 @@ export const gtProducts: any[] = [
       "Спутниковые системы": "BDS, GPS, ГЛОНАСС, GALILEO, QZSS, SBAS, NavlC (IRNSS)",
       "L-Band": "есть"
     },
-    "image": "/catalog-media/gt/image4.jpeg",
+    "image": "/catalog-media/gt/highres/p8global.webp",
+    "images": [
+      "/catalog-media/gt/highres/p8global.webp",
+      "/catalog-media/gt/highres/p8global-2.webp",
+      "/catalog-media/gt/highres/p8global-3.webp"
+    ],
     "categoryPath": "geodetic-equipment/geodetic-gnss/geodetic-gnss-receivers"
   },
   {
@@ -246,7 +266,11 @@ export const gtProducts: any[] = [
       "Спутниковые системы": "BDS, GPS, ГЛОНАСС, GALILEO, QZSS, SBAS, NavlC (IRNSS)",
       "L-Band": "опция"
     },
-    "image": "/catalog-media/gt/image5.jpeg",
+    "image": "/catalog-media/gt/highres/t10pro.webp",
+    "images": [
+      "/catalog-media/gt/highres/t10pro.webp",
+      "/catalog-media/gt/highres/t10pro-2.webp"
+    ],
     "categoryPath": "geodetic-equipment/geodetic-gnss/geodetic-gnss-receivers"
   },
   {
@@ -265,7 +289,7 @@ export const gtProducts: any[] = [
       "Спутниковые системы": "BDS, GPS, ГЛОНАСС, GALILEO, QZSS, SBAS, NavlC (IRNSS)",
       "L-Band": "есть"
     },
-    "image": "/catalog-media/gt/image6.png",
+    "image": "/catalog-media/gt/highres/t20pro.webp",
     "categoryPath": "geodetic-equipment/geodetic-gnss/geodetic-gnss-receivers"
   },
   {
@@ -285,7 +309,11 @@ export const gtProducts: any[] = [
       "Удалённое управление": "через встроенный VPN",
       "Спутниковые системы": "BDS, GPS, ГЛОНАСС, GALILEO, QZSS, SBAS, NavlC (IRNSS), L-Band"
     },
-    "image": "/catalog-media/gt/image7.png",
+    "image": "/catalog-media/gt/highres/tbase.webp",
+    "images": [
+      "/catalog-media/gt/highres/tbase.webp",
+      "/catalog-media/gt/highres/tbase-2.webp"
+    ],
     "categoryPath": "geodetic-equipment/geodetic-gnss/geodetic-gnss-receivers"
   },
   {
@@ -305,7 +333,11 @@ export const gtProducts: any[] = [
       "Связь": "GSM, радиомодем, NFC, Wi-Fi, Bluetooth",
       "Спутниковые системы": "BDS, GPS, ГЛОНАСС, GALILEO, QZSS, SBAS, NavlC (IRNSS), L-Band"
     },
-    "image": "/catalog-media/gt/image8.png",
+    "image": "/catalog-media/gt/highres/visual.webp",
+    "images": [
+      "/catalog-media/gt/highres/visual.webp",
+      "/catalog-media/gt/highres/visual-2.webp"
+    ],
     "categoryPath": "geodetic-equipment/geodetic-gnss/geodetic-gnss-receivers"
   },
   {
@@ -325,7 +357,12 @@ export const gtProducts: any[] = [
       "Связь": "GSM, радиомодем, NFC, Wi-Fi, Bluetooth",
       "Спутниковые системы": "BDS, GPS, ГЛОНАСС, GALILEO, QZSS, SBAS, NavlC (IRNSS), L-Band"
     },
-    "image": "/catalog-media/gt/image8.png",
+    "image": "/catalog-media/gt/highres/visualpro.webp",
+    "images": [
+      "/catalog-media/gt/highres/visualpro.webp",
+      "/catalog-media/gt/highres/visualpro-2.webp",
+      "/catalog-media/gt/highres/visualpro-3.webp"
+    ],
     "categoryPath": "geodetic-equipment/geodetic-gnss/geodetic-gnss-receivers"
   },
   {
@@ -338,7 +375,13 @@ export const gtProducts: any[] = [
     "price": "189 000 ₽",
     "description": "",
     "specs": {},
-    "image": "/catalog-media/gt/image9.png",
+    "image": "/catalog-media/gt/highres/net660i.webp",
+    "images": [
+      "/catalog-media/gt/highres/net660i.webp",
+      "/catalog-media/gt/highres/net660i-2.webp",
+      "/catalog-media/gt/highres/net660i-3.webp",
+      "/catalog-media/gt/highres/net660i-4.webp"
+    ],
     "categoryPath": "geodetic-equipment/geodetic-gnss/geodetic-gnss-base-stations"
   },
   {
@@ -354,7 +397,13 @@ export const gtProducts: any[] = [
       "Количество каналов": "2100",
       "Операционная система": "Linux"
     },
-    "image": "/catalog-media/gt/image10.jpeg",
+    "image": "/catalog-media/gt/highres/net660.webp",
+    "images": [
+      "/catalog-media/gt/highres/net660.webp",
+      "/catalog-media/gt/highres/net660-2.webp",
+      "/catalog-media/gt/highres/net660-3.webp",
+      "/catalog-media/gt/highres/net660-4.webp"
+    ],
     "categoryPath": "geodetic-equipment/geodetic-gnss/geodetic-gnss-base-stations"
   },
   {
@@ -373,7 +422,13 @@ export const gtProducts: any[] = [
       "Связь": "Bluetooth",
       "Степень защиты": "IP67"
     },
-    "image": "/catalog-media/gt/image13.png",
+    "image": "/catalog-media/gt/highres/bs005.webp",
+    "images": [
+      "/catalog-media/gt/highres/bs005.webp",
+      "/catalog-media/gt/highres/bs005-2.webp",
+      "/catalog-media/gt/highres/bs005-3.webp",
+      "/catalog-media/gt/highres/bs005-4.webp"
+    ],
     "categoryPath": "geodetic-equipment/geodetic-gnss/geodetic-gnss-radios"
   },
   {
@@ -395,7 +450,7 @@ export const gtProducts: any[] = [
       "Камера": "13 Мп, автофокус",
       "Дополнительно": "встроенный GNSS-приёмник"
     },
-    "image": "/catalog-media/gt/image11.jpeg",
+    "image": "/catalog-media/gt/highres/d5.webp",
     "categoryPath": "geodetic-equipment/geodetic-gnss/geodetic-gnss-field-devices"
   },
   {
@@ -408,7 +463,7 @@ export const gtProducts: any[] = [
     "price": "36 000 ₽",
     "description": "",
     "specs": {},
-    "image": "/catalog-media/gt/image12.jpeg",
+    "image": "/catalog-media/gt/highres/xsurvey.webp",
     "categoryPath": "geodetic-equipment/geodetic-gnss/geodetic-gnss-field-devices"
   },
   {
@@ -421,6 +476,7 @@ export const gtProducts: any[] = [
     "price": "11 990 ₽",
     "description": "",
     "specs": {},
+    "image": "/catalog-media/gt/highres/battery-tg72.webp",
     "categoryPath": "geodetic-equipment/geodetic-gnss/geodetic-gnss-accessories"
   },
   {
@@ -437,7 +493,13 @@ export const gtProducts: any[] = [
       "Картографическая камера": "2 широкоугольные камеры",
       "Позиционирование": "встроенный модуль RTK"
     },
-    "image": "/catalog-media/gt/image14.png",
+    "image": "/catalog-media/gt/highres/metacam.webp",
+    "images": [
+      "/catalog-media/gt/highres/metacam.webp",
+      "/catalog-media/gt/highres/metacam-2.webp",
+      "/catalog-media/gt/highres/metacam-3.webp",
+      "/catalog-media/gt/highres/metacam-4.webp"
+    ],
     "categoryPath": "geodetic-equipment/geodetic-3d-scanners"
   },
   {
@@ -450,7 +512,12 @@ export const gtProducts: any[] = [
     "price": "18 000 ₽",
     "description": "",
     "specs": {},
-    "image": "/catalog-media/gt/image15.jpeg",
+    "image": "/catalog-media/gt/highres/sal32.webp",
+    "images": [
+      "/catalog-media/gt/highres/sal32.webp",
+      "/catalog-media/gt/highres/sal32-2.webp",
+      "/catalog-media/gt/highres/sal32-3.webp"
+    ],
     "categoryPath": "geodetic-equipment/geodetic-levels-theodolites/geodetic-optical-levels"
   },
   {
@@ -463,7 +530,13 @@ export const gtProducts: any[] = [
     "price": "35 000 ₽",
     "description": "",
     "specs": {},
-    "image": "/catalog-media/gt/image16.jpeg",
+    "image": "/catalog-media/gt/highres/sokkia-b40a.webp",
+    "images": [
+      "/catalog-media/gt/highres/sokkia-b40a.webp",
+      "/catalog-media/gt/highres/sokkia-b40a-2.webp",
+      "/catalog-media/gt/highres/sokkia-b40a-3.webp",
+      "/catalog-media/gt/highres/sokkia-b40a-4.webp"
+    ],
     "categoryPath": "geodetic-equipment/geodetic-levels-theodolites/geodetic-optical-levels"
   },
   {
@@ -476,7 +549,12 @@ export const gtProducts: any[] = [
     "price": "40 000 ₽",
     "description": "",
     "specs": {},
-    "image": "/catalog-media/gt/image18.jpeg",
+    "image": "/catalog-media/gt/highres/sokkia-b30a.webp",
+    "images": [
+      "/catalog-media/gt/highres/sokkia-b30a.webp",
+      "/catalog-media/gt/highres/sokkia-b30a-2.webp",
+      "/catalog-media/gt/highres/sokkia-b30a-3.webp"
+    ],
     "categoryPath": "geodetic-equipment/geodetic-levels-theodolites/geodetic-optical-levels"
   },
   {
@@ -489,7 +567,12 @@ export const gtProducts: any[] = [
     "price": "85 000 ₽",
     "description": "",
     "specs": {},
-    "image": "/catalog-media/gt/image17.jpeg",
+    "image": "/catalog-media/gt/highres/sokkia-b20.webp",
+    "images": [
+      "/catalog-media/gt/highres/sokkia-b20.webp",
+      "/catalog-media/gt/highres/sokkia-b20-2.webp",
+      "/catalog-media/gt/highres/sokkia-b20-3.webp"
+    ],
     "categoryPath": "geodetic-equipment/geodetic-levels-theodolites/geodetic-optical-levels"
   },
   {
@@ -504,7 +587,7 @@ export const gtProducts: any[] = [
     "specs": {
       "Исполнение и параметры": "без поверки"
     },
-    "image": "/catalog-media/gt/image20.png",
+    "image": "/catalog-media/gt/highres/gt32.webp",
     "categoryPath": "geodetic-equipment/geodetic-levels-theodolites/geodetic-optical-levels"
   },
   {
@@ -517,7 +600,7 @@ export const gtProducts: any[] = [
     "price": "14 200 ₽",
     "description": "",
     "specs": {},
-    "image": "/catalog-media/gt/image21.png",
+    "image": "/catalog-media/gt/highres/gt32-kit.webp",
     "categoryPath": "geodetic-equipment/geodetic-levels-theodolites/geodetic-level-kits"
   },
   {
@@ -530,6 +613,7 @@ export const gtProducts: any[] = [
     "price": "14 500 ₽",
     "description": "",
     "specs": {},
+    "image": "/catalog-media/gt/highres/gt32-kit.webp",
     "categoryPath": "geodetic-equipment/geodetic-levels-theodolites/geodetic-level-kits"
   },
   {
@@ -542,6 +626,7 @@ export const gtProducts: any[] = [
     "price": "14 700 ₽",
     "description": "",
     "specs": {},
+    "image": "/catalog-media/gt/highres/gt32-kit.webp",
     "categoryPath": "geodetic-equipment/geodetic-levels-theodolites/geodetic-level-kits"
   },
   {
@@ -554,6 +639,7 @@ export const gtProducts: any[] = [
     "price": "16 000 ₽",
     "description": "",
     "specs": {},
+    "image": "/catalog-media/gt/highres/gt32-kit.webp",
     "categoryPath": "geodetic-equipment/geodetic-levels-theodolites/geodetic-level-kits"
   },
   {
@@ -566,7 +652,12 @@ export const gtProducts: any[] = [
     "price": "25 800 ₽",
     "description": "",
     "specs": {},
-    "image": "/catalog-media/gt/image22.png",
+    "image": "/catalog-media/gt/highres/sal32.webp",
+    "images": [
+      "/catalog-media/gt/highres/sal32.webp",
+      "/catalog-media/gt/highres/sal32-2.webp",
+      "/catalog-media/gt/highres/sal32-3.webp"
+    ],
     "categoryPath": "geodetic-equipment/geodetic-levels-theodolites/geodetic-level-kits"
   },
   {
@@ -579,6 +670,12 @@ export const gtProducts: any[] = [
     "price": "26 100 ₽",
     "description": "",
     "specs": {},
+    "image": "/catalog-media/gt/highres/sal32.webp",
+    "images": [
+      "/catalog-media/gt/highres/sal32.webp",
+      "/catalog-media/gt/highres/sal32-2.webp",
+      "/catalog-media/gt/highres/sal32-3.webp"
+    ],
     "categoryPath": "geodetic-equipment/geodetic-levels-theodolites/geodetic-level-kits"
   },
   {
@@ -591,6 +688,12 @@ export const gtProducts: any[] = [
     "price": "26 400 ₽",
     "description": "",
     "specs": {},
+    "image": "/catalog-media/gt/highres/sal32.webp",
+    "images": [
+      "/catalog-media/gt/highres/sal32.webp",
+      "/catalog-media/gt/highres/sal32-2.webp",
+      "/catalog-media/gt/highres/sal32-3.webp"
+    ],
     "categoryPath": "geodetic-equipment/geodetic-levels-theodolites/geodetic-level-kits"
   },
   {
@@ -603,6 +706,12 @@ export const gtProducts: any[] = [
     "price": "27 900 ₽",
     "description": "",
     "specs": {},
+    "image": "/catalog-media/gt/highres/sal32.webp",
+    "images": [
+      "/catalog-media/gt/highres/sal32.webp",
+      "/catalog-media/gt/highres/sal32-2.webp",
+      "/catalog-media/gt/highres/sal32-3.webp"
+    ],
     "categoryPath": "geodetic-equipment/geodetic-levels-theodolites/geodetic-level-kits"
   },
   {
@@ -634,7 +743,12 @@ export const gtProducts: any[] = [
     "specs": {
       "Исполнение и параметры": "лёгкий, двойной замок, фибергласс"
     },
-    "image": "/catalog-media/gt/image25.png",
+    "image": "/catalog-media/gt/highres/sjw20.webp",
+    "images": [
+      "/catalog-media/gt/highres/sjw20.webp",
+      "/catalog-media/gt/highres/sjw20-2.webp",
+      "/catalog-media/gt/highres/sjw20-3.webp"
+    ],
     "categoryPath": "geodetic-equipment/geodetic-accessories/geodetic-wooden-tripods"
   },
   {
@@ -649,7 +763,12 @@ export const gtProducts: any[] = [
     "specs": {
       "Исполнение и параметры": "плоская головка, двойной замок, фибергласс/дерево"
     },
-    "image": "/catalog-media/gt/image24.png",
+    "image": "/catalog-media/gt/highres/sjw40.webp",
+    "images": [
+      "/catalog-media/gt/highres/sjw40.webp",
+      "/catalog-media/gt/highres/sjw40-2.webp",
+      "/catalog-media/gt/highres/sjw40-3.webp"
+    ],
     "categoryPath": "geodetic-equipment/geodetic-accessories/geodetic-wooden-tripods"
   },
   {
@@ -664,7 +783,11 @@ export const gtProducts: any[] = [
     "specs": {
       "Исполнение и параметры": "круглая головка, двойной замок, фибергласс/дерево"
     },
-    "image": "/catalog-media/gt/image23.png",
+    "image": "/catalog-media/gt/highres/sjw60.webp",
+    "images": [
+      "/catalog-media/gt/highres/sjw60.webp",
+      "/catalog-media/gt/highres/sjw60-2.webp"
+    ],
     "categoryPath": "geodetic-equipment/geodetic-accessories/geodetic-wooden-tripods"
   },
   {
@@ -679,7 +802,11 @@ export const gtProducts: any[] = [
     "specs": {
       "Исполнение и параметры": "алюминий, плоская головка, клипса+винт"
     },
-    "image": "/catalog-media/gt/image54.png",
+    "image": "/catalog-media/gt/highres/esja10f.webp",
+    "images": [
+      "/catalog-media/gt/highres/esja10f.webp",
+      "/catalog-media/gt/highres/esja10f-2.webp"
+    ],
     "categoryPath": "geodetic-equipment/geodetic-accessories/geodetic-aluminum-tripods"
   },
   {
@@ -694,7 +821,11 @@ export const gtProducts: any[] = [
     "specs": {
       "Исполнение и параметры": "алюминий, плоская головка, зажим и винт"
     },
-    "image": "/catalog-media/gt/image54.png",
+    "image": "/catalog-media/gt/highres/sja20f.webp",
+    "images": [
+      "/catalog-media/gt/highres/sja20f.webp",
+      "/catalog-media/gt/highres/sja20f-2.webp"
+    ],
     "categoryPath": "geodetic-equipment/geodetic-accessories/geodetic-aluminum-tripods"
   },
   {
@@ -709,7 +840,11 @@ export const gtProducts: any[] = [
     "specs": {
       "Исполнение и параметры": "алюминий, круглая головка, зажим и винт"
     },
-    "image": "/catalog-media/gt/image49.png",
+    "image": "/catalog-media/gt/highres/sja60f.webp",
+    "images": [
+      "/catalog-media/gt/highres/sja60f.webp",
+      "/catalog-media/gt/highres/sja60f-2.webp"
+    ],
     "categoryPath": "geodetic-equipment/geodetic-accessories/geodetic-aluminum-tripods"
   },
   {
@@ -724,7 +859,7 @@ export const gtProducts: any[] = [
     "specs": {
       "Исполнение и параметры": "алюминий, элевационный, высота 65-172 см, зажим клипса"
     },
-    "image": "/catalog-media/gt/image50.jpeg",
+    "image": "/catalog-media/gt/highres/leta.webp",
     "categoryPath": "geodetic-equipment/geodetic-accessories/geodetic-aluminum-tripods"
   },
   {
@@ -739,7 +874,7 @@ export const gtProducts: any[] = [
     "specs": {
       "Исполнение и параметры": "алюминий, телескопическая, зажим винт, 2.5 м"
     },
-    "image": "/catalog-media/gt/image31.jpeg",
+    "image": "/catalog-media/gt/highres/cls25.webp",
     "categoryPath": "geodetic-equipment/geodetic-accessories/geodetic-survey-poles"
   },
   {
@@ -754,7 +889,7 @@ export const gtProducts: any[] = [
     "specs": {
       "Исполнение и параметры": "алюминий, телескопическая, зажим винт, 3.6 м"
     },
-    "image": "/catalog-media/gt/image32.jpeg",
+    "image": "/catalog-media/gt/highres/cls36sl.webp",
     "categoryPath": "geodetic-equipment/geodetic-accessories/geodetic-survey-poles"
   },
   {
@@ -769,7 +904,7 @@ export const gtProducts: any[] = [
     "specs": {
       "Исполнение и параметры": "алюминий, телескопическая, зажим винт, 4.6 м"
     },
-    "image": "/catalog-media/gt/image33.jpeg",
+    "image": "/catalog-media/gt/highres/cls46sl.webp",
     "categoryPath": "geodetic-equipment/geodetic-accessories/geodetic-survey-poles"
   },
   {
@@ -784,7 +919,12 @@ export const gtProducts: any[] = [
     "specs": {
       "Исполнение и параметры": "алюминий, телескопическая, зажим винт, 5.0 м"
     },
-    "image": "/catalog-media/gt/image33.jpeg",
+    "image": "/catalog-media/gt/highres/cls50sl.webp",
+    "images": [
+      "/catalog-media/gt/highres/cls50sl.webp",
+      "/catalog-media/gt/highres/cls50sl-2.webp",
+      "/catalog-media/gt/highres/cls50sl-3.webp"
+    ],
     "categoryPath": "geodetic-equipment/geodetic-accessories/geodetic-survey-poles"
   },
   {
@@ -799,7 +939,12 @@ export const gtProducts: any[] = [
     "specs": {
       "Исполнение и параметры": "фиберглас, телескопическая, зажим винт, 3.6 м"
     },
-    "image": "/catalog-media/gt/image29.jpeg",
+    "image": "/catalog-media/gt/highres/cls36fg.webp",
+    "images": [
+      "/catalog-media/gt/highres/cls36fg.webp",
+      "/catalog-media/gt/highres/cls36fg-2.webp",
+      "/catalog-media/gt/highres/cls36fg-3.webp"
+    ],
     "categoryPath": "geodetic-equipment/geodetic-accessories/geodetic-survey-poles"
   },
   {
@@ -814,7 +959,13 @@ export const gtProducts: any[] = [
     "specs": {
       "Исполнение и параметры": "фиберглас, телескопическая, зажим винт, 4.6 м"
     },
-    "image": "/catalog-media/gt/image30.jpeg",
+    "image": "/catalog-media/gt/highres/cls46fg.webp",
+    "images": [
+      "/catalog-media/gt/highres/cls46fg.webp",
+      "/catalog-media/gt/highres/cls46fg-2.webp",
+      "/catalog-media/gt/highres/cls46fg-3.webp",
+      "/catalog-media/gt/highres/cls46fg-4.webp"
+    ],
     "categoryPath": "geodetic-equipment/geodetic-accessories/geodetic-survey-poles"
   },
   {
@@ -829,10 +980,11 @@ export const gtProducts: any[] = [
     "specs": {
       "Исполнение и параметры": "карбон, телескопическая, 1.8 м, 4 секции, в сложенном виде 50 см"
     },
-    "image": "/catalog-media/gt/image34.jpeg",
+    "image": "/catalog-media/gt/highres/gls18.webp",
     "images": [
-      "/catalog-media/gt/image34.jpeg",
-      "/catalog-media/gt/image35.jpeg"
+      "/catalog-media/gt/highres/gls18.webp",
+      "/catalog-media/gt/highres/gls18-2.webp",
+      "/catalog-media/gt/highres/gls18-3.webp"
     ],
     "categoryPath": "geodetic-equipment/geodetic-accessories/geodetic-survey-poles"
   },
@@ -848,7 +1000,12 @@ export const gtProducts: any[] = [
     "specs": {
       "Исполнение и параметры": "карбон, 2 секции, 2.0 м"
     },
-    "image": "/catalog-media/gt/image26.png",
+    "image": "/catalog-media/gt/highres/gls22.webp",
+    "images": [
+      "/catalog-media/gt/highres/gls22.webp",
+      "/catalog-media/gt/highres/gls22-2.webp",
+      "/catalog-media/gt/highres/gls22-3.webp"
+    ],
     "categoryPath": "geodetic-equipment/geodetic-accessories/geodetic-survey-poles"
   },
   {
@@ -863,7 +1020,11 @@ export const gtProducts: any[] = [
     "specs": {
       "Исполнение и параметры": "карбон, 4 секции, 2.0 м"
     },
-    "image": "/catalog-media/gt/image27.jpeg",
+    "image": "/catalog-media/gt/highres/gls24.webp",
+    "images": [
+      "/catalog-media/gt/highres/gls24.webp",
+      "/catalog-media/gt/highres/gls24-2.webp"
+    ],
     "categoryPath": "geodetic-equipment/geodetic-accessories/geodetic-survey-poles"
   },
   {
@@ -878,7 +1039,7 @@ export const gtProducts: any[] = [
     "specs": {
       "Исполнение и параметры": "карбон/алюминий, телескопическая, 2.5 м"
     },
-    "image": "/catalog-media/gt/image28.jpeg",
+    "image": "/catalog-media/gt/highres/gls25.webp",
     "categoryPath": "geodetic-equipment/geodetic-accessories/geodetic-survey-poles"
   },
   {
@@ -893,7 +1054,7 @@ export const gtProducts: any[] = [
     "specs": {
       "Исполнение и параметры": "алюминий, телескопическая, 3.0 м, с уровнем и чехлом"
     },
-    "image": "/catalog-media/gt/image36.jpeg",
+    "image": "/catalog-media/gt/highres/rail33.webp",
     "categoryPath": "geodetic-equipment/geodetic-accessories/geodetic-leveling-staves"
   },
   {
@@ -908,6 +1069,7 @@ export const gtProducts: any[] = [
     "specs": {
       "Исполнение и параметры": "алюминий, телескопическая, 4.0 м, с уровнем и чехлом"
     },
+    "image": "/catalog-media/gt/highres/rail44.webp",
     "categoryPath": "geodetic-equipment/geodetic-accessories/geodetic-leveling-staves"
   },
   {
@@ -922,6 +1084,7 @@ export const gtProducts: any[] = [
     "specs": {
       "Исполнение и параметры": "алюминий, телескопическая, 5.0 м, с уровнем и чехлом"
     },
+    "image": "/catalog-media/gt/highres/rail55.webp",
     "categoryPath": "geodetic-equipment/geodetic-accessories/geodetic-leveling-staves"
   },
   {
@@ -936,6 +1099,7 @@ export const gtProducts: any[] = [
     "specs": {
       "Исполнение и параметры": "алюминий, телескопическая, 7.0 м, с уровнем и чехлом"
     },
+    "image": "/catalog-media/gt/highres/rail75.webp",
     "categoryPath": "geodetic-equipment/geodetic-accessories/geodetic-leveling-staves"
   },
   {
@@ -950,7 +1114,11 @@ export const gtProducts: any[] = [
     "specs": {
       "Исполнение и параметры": "без оптического центрира"
     },
-    "image": "/catalog-media/gt/image41.jpeg",
+    "image": "/catalog-media/gt/highres/aj12.webp",
+    "images": [
+      "/catalog-media/gt/highres/aj12.webp",
+      "/catalog-media/gt/highres/aj12-2.webp"
+    ],
     "categoryPath": "geodetic-equipment/geodetic-accessories/geodetic-tribrachs-adapters"
   },
   {
@@ -965,7 +1133,11 @@ export const gtProducts: any[] = [
     "specs": {
       "Исполнение и параметры": "с оптическим центриром"
     },
-    "image": "/catalog-media/gt/image40.jpeg",
+    "image": "/catalog-media/gt/highres/aj12d.webp",
+    "images": [
+      "/catalog-media/gt/highres/aj12d.webp",
+      "/catalog-media/gt/highres/aj12d-2.webp"
+    ],
     "categoryPath": "geodetic-equipment/geodetic-accessories/geodetic-tribrachs-adapters"
   },
   {
@@ -980,7 +1152,7 @@ export const gtProducts: any[] = [
     "specs": {
       "Исполнение и параметры": "с лазерным центриром"
     },
-    "image": "/catalog-media/gt/image42.png",
+    "image": "/catalog-media/gt/highres/aj12l.webp",
     "categoryPath": "geodetic-equipment/geodetic-accessories/geodetic-tribrachs-adapters"
   },
   {
@@ -995,7 +1167,7 @@ export const gtProducts: any[] = [
     "specs": {
       "Исполнение и параметры": "без оптического центрира"
     },
-    "image": "/catalog-media/gt/image41.jpeg",
+    "image": "/catalog-media/gt/highres/aj10.webp",
     "categoryPath": "geodetic-equipment/geodetic-accessories/geodetic-tribrachs-adapters"
   },
   {
@@ -1010,7 +1182,7 @@ export const gtProducts: any[] = [
     "specs": {
       "Исполнение и параметры": "с оптическим центриром"
     },
-    "image": "/catalog-media/gt/image40.jpeg",
+    "image": "/catalog-media/gt/highres/aj10d.webp",
     "categoryPath": "geodetic-equipment/geodetic-accessories/geodetic-tribrachs-adapters"
   },
   {
@@ -1025,7 +1197,12 @@ export const gtProducts: any[] = [
     "specs": {
       "Исполнение и параметры": "поворотный, с фиксатором"
     },
-    "image": "/catalog-media/gt/image37.png",
+    "image": "/catalog-media/gt/highres/al3.webp",
+    "images": [
+      "/catalog-media/gt/highres/al3.webp",
+      "/catalog-media/gt/highres/al3-2.webp",
+      "/catalog-media/gt/highres/al3-3.webp"
+    ],
     "categoryPath": "geodetic-equipment/geodetic-accessories/geodetic-tribrachs-adapters"
   },
   {
@@ -1040,7 +1217,7 @@ export const gtProducts: any[] = [
     "specs": {
       "Исполнение и параметры": "без оптического центрира"
     },
-    "image": "/catalog-media/gt/image38.png",
+    "image": "/catalog-media/gt/highres/al10.webp",
     "categoryPath": "geodetic-equipment/geodetic-accessories/geodetic-tribrachs-adapters"
   },
   {
@@ -1055,7 +1232,7 @@ export const gtProducts: any[] = [
     "specs": {
       "Исполнение и параметры": "c оптическим центриром"
     },
-    "image": "/catalog-media/gt/image39.png",
+    "image": "/catalog-media/gt/highres/al10d.webp",
     "categoryPath": "geodetic-equipment/geodetic-accessories/geodetic-tribrachs-adapters"
   },
   {
@@ -1070,7 +1247,12 @@ export const gtProducts: any[] = [
     "specs": {
       "Исполнение и параметры": "однопризменный, с маркой, в мягкой сумке для транспортировки"
     },
-    "image": "/catalog-media/gt/image44.jpeg",
+    "image": "/catalog-media/gt/highres/ak18m.webp",
+    "images": [
+      "/catalog-media/gt/highres/ak18m.webp",
+      "/catalog-media/gt/highres/ak18m-2.webp",
+      "/catalog-media/gt/highres/ak18m-3.webp"
+    ],
     "categoryPath": "geodetic-equipment/geodetic-accessories/geodetic-reflectors-prisms"
   },
   {
@@ -1085,7 +1267,7 @@ export const gtProducts: any[] = [
     "specs": {
       "Исполнение и параметры": "светодиодная подсветка, однопризменный, с маркой, в мягкой сумке для транспортировки"
     },
-    "image": "/catalog-media/gt/image43.jpeg",
+    "image": "/catalog-media/gt/highres/ak18.webp",
     "categoryPath": "geodetic-equipment/geodetic-accessories/geodetic-reflectors-prisms"
   },
   {
@@ -1100,7 +1282,7 @@ export const gtProducts: any[] = [
     "specs": {
       "Исполнение и параметры": "с минивехой 3 секции по 60 см, держателем, уровнем и чехлом"
     },
-    "image": "/catalog-media/gt/image45.jpeg",
+    "image": "/catalog-media/gt/highres/hdmini103.webp",
     "categoryPath": "geodetic-equipment/geodetic-accessories/geodetic-reflectors-prisms"
   },
   {
@@ -1115,7 +1297,12 @@ export const gtProducts: any[] = [
     "specs": {
       "Исполнение и параметры": "с минивехой 4 секции по 30 см, держателем, уровнем и чехлом"
     },
-    "image": "/catalog-media/gt/image46.jpeg",
+    "image": "/catalog-media/gt/highres/hdmini104.webp",
+    "images": [
+      "/catalog-media/gt/highres/hdmini104.webp",
+      "/catalog-media/gt/highres/hdmini104-2.webp",
+      "/catalog-media/gt/highres/hdmini104-3.webp"
+    ],
     "categoryPath": "geodetic-equipment/geodetic-accessories/geodetic-reflectors-prisms"
   },
   {
@@ -1130,7 +1317,12 @@ export const gtProducts: any[] = [
     "specs": {
       "Исполнение и параметры": "с минивехой 4 секции по 30 см, держателем, уровнем и чехлом"
     },
-    "image": "/catalog-media/gt/image47.jpeg",
+    "image": "/catalog-media/gt/highres/hdmini108.webp",
+    "images": [
+      "/catalog-media/gt/highres/hdmini108.webp",
+      "/catalog-media/gt/highres/hdmini108-2.webp",
+      "/catalog-media/gt/highres/hdmini108-3.webp"
+    ],
     "categoryPath": "geodetic-equipment/geodetic-accessories/geodetic-reflectors-prisms"
   },
   {
@@ -1145,7 +1337,7 @@ export const gtProducts: any[] = [
     "specs": {
       "Исполнение и параметры": "плёночный, самоклеящийся, размер 50х50 мм"
     },
-    "image": "/catalog-media/gt/image48.jpeg",
+    "image": "/catalog-media/gt/highres/target50.webp",
     "categoryPath": "geodetic-equipment/geodetic-accessories/geodetic-reflectors-prisms"
   },
   {
@@ -1160,6 +1352,7 @@ export const gtProducts: any[] = [
     "specs": {
       "Исполнение и параметры": "плёночный, самоклеящийся, размер 100х100 мм"
     },
+    "image": "/catalog-media/gt/highres/target100.webp",
     "categoryPath": "geodetic-equipment/geodetic-accessories/geodetic-reflectors-prisms"
   },
   {
@@ -1174,7 +1367,7 @@ export const gtProducts: any[] = [
     "specs": {
       "Исполнение и параметры": "плёночный, самоклеящийся, размер 50 x 50 мм — 24 штуки или 25 x 25 мм — 96 штук"
     },
-    "image": "/catalog-media/gt/image56.jpeg",
+    "image": "/catalog-media/gt/highres/op50new.webp",
     "categoryPath": "geodetic-equipment/geodetic-accessories/geodetic-reflectors-prisms"
   },
   {
@@ -1189,7 +1382,7 @@ export const gtProducts: any[] = [
     "specs": {
       "Исполнение и параметры": "GM-2A"
     },
-    "image": "/catalog-media/gt/image51.jpeg",
+    "image": "/catalog-media/gt/highres/bipod.webp",
     "categoryPath": "geodetic-equipment/geodetic-accessories/geodetic-bipods-tripods"
   },
   {
@@ -1204,7 +1397,7 @@ export const gtProducts: any[] = [
     "specs": {
       "Исполнение и параметры": "GM-3A"
     },
-    "image": "/catalog-media/gt/image52.jpeg",
+    "image": "/catalog-media/gt/highres/tripod.webp",
     "categoryPath": "geodetic-equipment/geodetic-accessories/geodetic-bipods-tripods"
   },
   {
@@ -1217,7 +1410,11 @@ export const gtProducts: any[] = [
     "price": "4 500 ₽",
     "description": "",
     "specs": {},
-    "image": "/catalog-media/gt/image53.jpeg",
+    "image": "/catalog-media/gt/highres/sjr10.webp",
+    "images": [
+      "/catalog-media/gt/highres/sjr10.webp",
+      "/catalog-media/gt/highres/sjr10-2.webp"
+    ],
     "categoryPath": "geodetic-equipment/geodetic-accessories/geodetic-bipods-tripods"
   },
   {
@@ -1230,7 +1427,12 @@ export const gtProducts: any[] = [
     "price": "6 500 ₽",
     "description": "",
     "specs": {},
-    "image": "/catalog-media/gt/image55.png",
+    "image": "/catalog-media/gt/highres/wheel.webp",
+    "images": [
+      "/catalog-media/gt/highres/wheel.webp",
+      "/catalog-media/gt/highres/wheel-2.webp",
+      "/catalog-media/gt/highres/wheel-3.webp"
+    ],
     "categoryPath": "geodetic-equipment/geodetic-accessories/geodetic-measuring-wheels"
   }
 ];
