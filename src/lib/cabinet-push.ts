@@ -42,8 +42,8 @@ export async function sendTest(path: string, instruments: TestInstrument[] = [])
   const summary = instruments.slice(0,3).map(item =>
     `${item.name} (тип: ${item.type || "не указан"}) — ${item.count} шт.`);
   const body = summary.length
-    ? `Тест: ваши приборы поверены: ${summary.join("; ")}.`
-    : "Тест: ваши приборы поверены. Добавьте приборы в кабинет, чтобы увидеть их в уведомлении.";
+    ? `Тестовое уведомление АЛИРА. В кабинете: ${summary.join("; ")}.`
+    : "Тестовое уведомление АЛИРА. Напомним о поверке за 30 и за 7 дней до срока.";
   await send(entry,body.slice(0,500));
   return 204;
 }
@@ -68,11 +68,15 @@ export async function deliverReminders() {
       const path = join(directory,name);
       const entry = readEntry(path);
       if (!entry || entry.sent===today) continue;
-      const count = Object.entries(entry.dates).reduce((total,[date,n])=>
-        entry.days.includes((Date.parse(date)-midnight)/dayMs) ? total+n : total,0);
-      if (!count) continue;
+      const byDays = new Map<number,number>();
+      for (const [date,count] of Object.entries(entry.dates)) {
+        const days = (Date.parse(date)-midnight)/dayMs;
+        if ([30,7].includes(days)) byDays.set(days,(byDays.get(days)||0)+count);
+      }
+      if (!byDays.size) continue;
       try {
-        await send(entry,`Приборов с приближающейся поверкой или сроком сегодня: ${count}. Сроки — в кабинете.`);
+        const summary = [...byDays.entries()].sort((left,right)=>right[0]-left[0]).map(([days,count])=>`за ${days} дн. — ${count}`).join('; ');
+        await send(entry,`Сроки поверки: ${summary} прибор(а). Откройте раздел «Сроки».`);
         const latest = readEntry(path);
         if (latest) save(path,{...latest,sent:today});
       } catch (error) {

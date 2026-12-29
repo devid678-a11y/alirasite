@@ -1,5 +1,6 @@
 import {makeInstrumentPdf} from "./instrument-pdf.js?v=2";
 import {readRegister} from "./import.js?v=20261211-ux1";
+import {setupPwa, setPwaActive, syncPush} from "./pwa.js?v=20261229-30-7-reminders";
 
 const $ = id => document.getElementById(id);
 const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
@@ -40,8 +41,8 @@ const importFields = [["name","Название",["наименование","п
 let arshin = new Map(), lookup = null;
 const pair = i => JSON.stringify([i.registry,i.serial]);
 const arshinLink = url => /^https:\/\/fgis\.gost\.ru\/fundmetrology\/cm\/results\/[\w.-]+$/.test(url||"") ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Аршин ↗</a>` : "";
-const defaultState = {instruments:[], requests:[], activity:[], settings:{company:"Демо организация",email:"",days:[30,14,7]}, views:[]};
-let state = {...structuredClone(defaultState),instruments:[]}, clientId='', organizations=[], authenticated=false, loading=false, sequence=0;
+const defaultState = {instruments:[], requests:[], activity:[], settings:{company:"Демо организация",email:"",days:[30,7]}, views:[]};
+let state = {...structuredClone(defaultState),instruments:[]}, clientId='', organizations=[], authenticated=false, loading=false, sequence=0, pwaInitialized=false;
 async function portal(action,body,params={}){
   const url=new URL('/api/cabinet',location.origin);
   url.searchParams.set('action',action);
@@ -54,6 +55,8 @@ async function portal(action,body,params={}){
 function clearScope(){
   sequence++;authenticated=false;selected.clear();arshin.clear();lookup?.abort();lookup=null;imported=undefined;fileVersion++;clearPhotos();
   state={...structuredClone(defaultState),instruments:[],orders:[],documents:[]};
+  setPwaActive(false);
+  if(pwaInitialized)void syncPush();
   if($('dialog').open)$('dialog').close();
   $('nav').innerHTML='';
   document.querySelector('.account div').innerHTML='';
@@ -89,7 +92,7 @@ function setupInstruments(){
   $('setup-skip').onclick=setupReminders;
 }
 function setupReminders(){
-  authLayout(3,'Не пропускайте сроки поверки','Выберите интервалы напоминаний в кабинете.',`<form class="panel" id="setup-reminders">${[30,14,7,3,1].map(n=>`<label class="check"><input type="checkbox" name="days" value="${n}" ${n>=7?'checked':''}>За ${n} дн.</label>`).join('')}<button class="primary">Перейти в кабинет</button></form>`);
+  authLayout(3,'Не пропускайте сроки поверки','Пуши приходят только за 30 и за 7 дней до поверки.',`<form class="panel" id="setup-reminders"><input type="hidden" name="days" value="30"><input type="hidden" name="days" value="7"><p>Одна сводка на устройство в день. Уведомлений в день поверки и по просроченным приборам не будет.</p><button class="primary">Перейти в кабинет</button></form>`);
   $('setup-reminders').onsubmit=async e=>{e.preventDefault();try{await portal('finish_onboarding',{days:new FormData(e.target).getAll('days').map(Number)},{clientId});onboarding=false;await initPortal();}catch(e){notify(e.message);}};
 }
 async function loadScope(){
@@ -98,8 +101,9 @@ async function loadScope(){
   try{
     const data=await portal('data',undefined,{clientId:scope});
     if(seq!==sequence)return;
-    state={...structuredClone(defaultState),instruments:data.instruments.map(i=>({...i,records:i.records||[]})),requests:data.requests,orders:data.orders,documents:data.documents,reminders:data.reminders||[],settings:{company:organizations.find(o=>String(o.id)===scope)?.name||'',email:'',days:data.settings?.days??[30,14,7]}};
+    state={...structuredClone(defaultState),instruments:data.instruments.map(i=>({...i,records:i.records||[]})),requests:data.requests,orders:data.orders,documents:data.documents,reminders:data.reminders||[],settings:{company:organizations.find(o=>String(o.id)===scope)?.name||'',email:'',days:[30,7]}};
     authenticated=true;restoreImportDraft();if(currentOrg()?.role==='admin'&&Number(currentOrg()?.onboarding_done)===0&&!onboarding)setupInstruments();else render();
+    if(!onboarding){if(!pwaInitialized){setupPwa(readReminderPushData);pwaInitialized=true;}else{setPwaActive(true);void syncPush();}}
   }catch(error){if(seq!==sequence)return;if(error.status===401)loginScreen();else $('content').textContent=error.message;}
 }
 async function initPortal(){
@@ -109,6 +113,13 @@ async function initPortal(){
     if(!organizations.length){clearScope();organizationSetup();return;}
     clientId=String(organizations[0].id);await loadScope();
   }catch(error){loginScreen(error.status===401?'':error.message);}
+}
+
+function readReminderPushData(){
+  const instruments=authenticated?state.instruments.filter(item=>!item.archived&&/^\d{4}-\d{2}-\d{2}$/.test(item.due||'')):[];
+  const dates={};
+  for(const item of instruments)dates[item.due]=(dates[item.due]||0)+1;
+  return {dates,days:[30,7],instruments:instruments.map(item=>({name:item.name||'',model:item.model||'',due:item.due}))};
 }
 
 let filter = "", dueFilter = "all", sort = "name", month = new Date(now.getFullYear(),now.getMonth(),1), scheduleMode = "list";
@@ -625,8 +636,8 @@ function activity() {
 }
 function settings() {
   return heading("Настройки")+(currentOrg()?.role==='admin'?`<form class="panel" data-form="settings"><h2>Организация и напоминания</h2>
-    <p class="muted">${esc(state.settings.company)} · Напоминания в кабинете</p>
-    ${[60,30,14,7,3,1,0].map(day=>`<label class="check"><input type="checkbox" name="days" value="${day}" ${state.settings.days.includes(day)?"checked":""}>${day?"За "+day+" дн.":"В день поверки"}</label>`).join("")}
+    <p class="muted">${esc(state.settings.company)} · пуши только за 30 и за 7 дней до поверки. Уведомлений в день поверки и по просроченным приборам не будет.</p>
+    <input type="hidden" name="days" value="30"><input type="hidden" name="days" value="7">
     <button class="primary">Сохранить настройки</button></form>`:``)+`<section class="panel"><h2>Пользователи и доступ</h2><p class="muted">Пригласите коллег для просмотра реестра приборов и сроков поверки.</p><div id="members">Загрузка…</div></section>`;
 }
 

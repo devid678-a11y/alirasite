@@ -13,6 +13,7 @@ const intro = document.getElementById("pwa-intro");
 const content = document.getElementById("content");
 let offerReady = false;
 let installed = false;
+let active = false;
 let dismissed = localStorage.getItem(dismissedKey) === "1";
 const standalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone;
 const appleMobile = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
@@ -23,6 +24,7 @@ const registration = "serviceWorker" in navigator ?
 
 function describe(message) { info.textContent=message; }
 function refresh() {
+  if (!active) { controls.hidden=true; return; }
   const settings = location.hash === "#settings";
   const subscribed = !!localStorage.getItem(storeKey);
   const isInstalled = installed || standalone();
@@ -37,9 +39,9 @@ function refresh() {
   later.hidden = settings;
   intro.hidden = settings;
   title.textContent = settings ? "Приложение и уведомления" : "Кабинет АЛИРЫ на вашем устройстве";
-  intro.textContent = canOfferInstall && canOfferPush ? "Добавьте кабинет на главный экран и включите напоминания о поверке." :
+  intro.textContent = canOfferInstall && canOfferPush ? "Добавьте кабинет на главный экран и включите напоминания за 30 и 7 дней до поверки." :
     canOfferInstall ? "Добавьте кабинет на главный экран. Он будет открываться с иконки АЛИРЫ." :
-    "Включите уведомления, чтобы получать напоминания о поверке.";
+    "Включите уведомления: напомним за 30 и 7 дней до поверки.";
   controls.hidden = settings ? false : !offerReady || dismissed || (install.hidden && push.hidden);
   if (settings && controls.previousElementSibling !== content) content.after(controls);
   if (!settings && controls.nextElementSibling !== content) content.before(controls);
@@ -103,9 +105,9 @@ async function send(action, token, subscription, extra = {}) {
 }
 function testInstrumentSummary() {
   try {
-    const cabinet = JSON.parse(localStorage.getItem("alira-cabinet-preview-v1") || "{}");
+    const instruments = getDates?.()?.instruments;
     const groups = new Map();
-    for (const item of (Array.isArray(cabinet.instruments) ? cabinet.instruments : []).filter(item => item && !item.archived)) {
+    for (const item of (Array.isArray(instruments) ? instruments : []).filter(item => item && !item.archived)) {
       const name = String(item.name || "").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 80);
       if (!name) continue;
       const type = String(item.model || "").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 80) || "не указан";
@@ -142,7 +144,7 @@ async function togglePush() {
     const newToken=Array.from(crypto.getRandomValues(new Uint8Array(32)),byte=>byte.toString(16).padStart(2,"0")).join("");
     await send("sync", newToken, subscription);
     localStorage.setItem(storeKey,newToken);
-    describe("Пуши включены. Сроки напоминаний можно выбрать в настройках.");
+    describe("Пуши включены. Напомним за 30 и за 7 дней до поверки.");
   } catch(error) { describe(error.message); }
   finally { refresh();push.disabled=false; }
 }
@@ -173,9 +175,14 @@ test.addEventListener("click", async () => {
 });
 export function setupPwa(readDates) {
   getDates=readDates;
+  active=true;
   refresh();
   window.setTimeout(() => { offerReady = true; refresh(); }, 1200);
   void syncPush();
+}
+export function setPwaActive(value) {
+  active=!!value;
+  refresh();
 }
 let queued = Promise.resolve();
 export function syncPush() {
@@ -185,6 +192,6 @@ export function syncPush() {
     const worker=await registration;
     const subscription=await worker?.pushManager.getSubscription();
     if(subscription) await send("sync",token,subscription);
-  }).catch(()=>describe("Сроки пушей не обновились. Откройте кабинет позже, чтобы повторить синхронизацию."));
+  }).catch(()=>describe("Сроки пушей не обновились. Откройте кабинет позже, чтобы повторить синхронизацию.")).finally(refresh);
   return queued;
 }

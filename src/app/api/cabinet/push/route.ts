@@ -65,8 +65,8 @@ export async function POST(request: Request) {
     if (!p256dh || !auth || Buffer.from(p256dh,"base64url")[0]!==4) {
       return Response.json({code:"invalid_keys"},{status:400});
     }
-    const selectedDays = Array.isArray(data.days) ? data.days : [30,14,7];
-    const days = [0,1,3,7,14,30,60].filter(day=>selectedDays.includes(day));
+    const selectedDays = Array.isArray(data.days) ? data.days : [30,7];
+    const days = [30,7].filter(day=>selectedDays.includes(day));
     if (!data.dates || typeof data.dates!=="object" || Array.isArray(data.dates)) {
       return Response.json({code:"invalid_dates"},{status:400});
     }
