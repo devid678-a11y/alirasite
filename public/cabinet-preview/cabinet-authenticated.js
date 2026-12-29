@@ -399,13 +399,17 @@ function importReview() {
   const rows = rowsForImport(), valid = rows.filter(r=>!r.error);
   const checked = valid.every(r=>r.result);
   const overLimit=valid.length>IMPORT_LIMIT;
+  const canSave=!savingImport&&!pending&&valid.length>0&&!overLimit&&checked;
+  const saveHint=savingImport?"Сохраняем приборы…":pending?"Дождитесь завершения проверки перед сохранением.":overLimit?"Разделите файл или исключите лишние строки.":!valid.length?"Исправьте ошибки в строках или исключите их из импорта.":!checked?"Сохранение станет доступно после проверки приборов.":"После сохранения приборы появятся в разделе «Приборы».";
   const labels = {missing:"Не найдено",unavailable:"Аршин недоступен",ambiguous:"Несколько записей",invalid:"Проверьте номера",busy:"Аршин занят",deferred:"Проверка отложена"};
   return `<div id="import-progress">${pending?`<p role="status">${esc(aiPending?aiMessage:"Идёт поиск в Аршине…")}</p><progress style="width:100%"></progress>`:""}</div><p>${valid.length} к импорту · ${rows.length-valid.length} с ошибками</p>${aiMessage.startsWith("ИИ не смог")?`<p class="muted">${esc(aiMessage)}</p>`:""}
     <div class="scroll"><table><thead><tr><th>Строка</th>${importFields.map(([,label])=>`<th>${label}</th>`).join("")}<th>Последняя поверка</th><th>Действительна до</th><th>Аршин</th><th aria-label="Действия"></th></tr></thead>
     <tbody>${rows.map(({item,result,error,line})=>`<tr><td>${line}</td>${importFields.map(([key])=>`<td>${esc(item[key])}</td>`).join("")}<td>${fmt(result?.date)}</td><td>${fmt(result?.due)}${result?.due&&result.due<today?'<br><small style="color:#a12929">Просрочена</small>':""}</td><td>${error||(result?.status==="found"?(result.unsuitable?"Непригоден · ":"")+arshinLink(result.url):labels[result?.status]||"Ожидает поиска")}</td><td style="white-space:nowrap"><button type="button" data-action="edit-import-row/${line}" aria-label="Редактировать строку ${line}" title="Редактировать" style="padding:6px;min-width:32px">✎</button> <button type="button" data-action="remove-import-row/${line}" aria-label="Исключить строку ${line}" title="Исключить из импорта" style="padding:6px;min-width:32px">×</button></td></tr>`).join("")}</tbody></table></div>
     <p class="muted">Дата берётся из поля «Действительна до». Если её получить не удалось, поле останется пустым.</p>
-    <div class="tools">
-    ${overLimit?`<p role="alert">За один импорт можно сохранить до ${IMPORT_LIMIT} приборов. Разделите файл или исключите лишние строки.</p>`:!pending&&valid.length&&checked?button("commit-import",`Импортировать (${valid.length})`,true):""}</div>`;
+    <div class="tools" style="align-items:center;gap:12px;flex-wrap:wrap">
+    ${overLimit?`<p role="alert">За один импорт можно сохранить до ${IMPORT_LIMIT} приборов. Разделите файл или исключите лишние строки.</p>`:""}
+    <button type="button" class="primary" data-action="commit-import" ${canSave?"":"disabled"} style="${canSave?"":"opacity:.55;cursor:not-allowed"}" aria-describedby="import-save-hint">${savingImport?"Сохранение…":`Сохранить приборы (${valid.length})`}</button>
+    <p id="import-save-hint" class="muted" role="status">${esc(saveHint)}</p></div>`;
 }
 async function recognizeImportColumns(){
   if(!imported||aiPending||lookup)return;
@@ -606,7 +610,7 @@ async function commitImport() {
   imported = undefined;
   filter = "";
   if(onboarding){history.replaceState(null,'',location.pathname+'#instruments');setupReminders();}else location.hash = "instruments";
-  notify("Импортировано приборов: "+valid.length);
+  notify("Сохранено приборов: "+valid.length+". Они отображаются в разделе «Приборы».");
 }
 
 const reportTypes = {all:"Реестр приборов",late:"Просроченные поверки",soon:"Поверки в ближайшие 30 дней",history:"История поверок"};
