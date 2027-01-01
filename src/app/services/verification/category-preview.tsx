@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowRight, Plus, X } from "lucide-react";
 import styles from "./template-preview.module.css";
 import { saveSubmission } from "@/app/actions/cms";
+import { createPrivacyConsentReceipt } from "@/lib/privacyConsent";
 import type { VerificationCategory } from "./category-data";
 
 const offers: Record<string, { types: string[] }> = {
@@ -84,7 +85,7 @@ export default function CategoryVerificationPreview({ category, model, live = fa
       setSending(true);
       try {
         const message = [comment, ...devices.filter(d => d.name.trim()).map(d => d.name + " — " + d.quantity + " шт.")].filter(Boolean).join("\n");
-        const result = await saveSubmission({type:"verification",serviceSubtype:"verification",serviceName:"Поверка средств измерений", productName: category.h1, contact:{orgName:"",phone,email,message},submittedAt:new Date().toISOString()});
+        const result = await saveSubmission({type:"verification",serviceSubtype:"verification",serviceName:"Поверка средств измерений", productName: category.h1, contact:{orgName:"",phone,email,message},consent:createPrivacyConsentReceipt(),submittedAt:new Date().toISOString()});
         if (!result.success) throw new Error("Submission failed");
       } catch { setError("Не удалось отправить заявку. Попробуйте ещё раз."); return; }
       finally { setSending(false); }
@@ -190,7 +191,8 @@ export default function CategoryVerificationPreview({ category, model, live = fa
                   <button type="button" className={styles.addDevice} onClick={() => setDevices((current) => [...current, { name: "", quantity: "1" }])}><Plus size={16} aria-hidden="true" /> Добавить прибор</button>
                 </div>
                 <label className={styles.modalField}><span>Комментарий</span><textarea value={comment} onChange={(event) => setComment(event.target.value)} rows={3} placeholder="Дополнительная информация или пожелание по срокам." /></label>
-                <label className={styles.modalConsent}><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} required /><span>Я согласен на обработку персональных данных в соответствии с политикой конфиденциальности. <strong>*</strong></span></label>
+                <label className={styles.modalConsent}><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} required /><span>Даю отдельное согласие ООО «Алира» на обработку данных для рассмотрения заявки и связи со мной. <Link href="/agreement" target="_blank">Текст согласия</Link>. <strong>*</strong></span></label>
+                <p className={styles.modalConsentHint}>Порядок обработки описан в <Link href="/privacy" target="_blank">политике конфиденциальности</Link>.</p>
                 {error && <p className={styles.modalError} role="alert">{error}</p>}
                 <button type="submit" disabled={sending} className={styles.primaryAction}>{sending ? "Отправляем…" : "Отправить заявку"} <ArrowRight size={17} aria-hidden="true" /></button>
                 {!live && <p className={styles.localOnly}>В этом предпросмотре данные не отправляются.</p>}

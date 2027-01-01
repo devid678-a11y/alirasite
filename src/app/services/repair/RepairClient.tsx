@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/Button";
 import { saveSubmission, uploadFile, suggestParty } from "@/app/actions/cms";
+import { createPrivacyConsentReceipt } from "@/lib/privacyConsent";
 import styles from "../page.module.css";
 
 export default function RepairClient() {
@@ -31,7 +32,7 @@ export default function RepairClient() {
   const [deviceModel, setDeviceModel] = useState("");
   const [serialNumber, setSerialNumber] = useState("");
   const [defectDescription, setDefectDescription] = useState("");
-  const [consent, setConsent] = useState(true);
+  const [consent, setConsent] = useState(false);
 
   // File upload state
   const [fileUrl, setFileUrl] = useState<string | null>(null);
@@ -51,7 +52,7 @@ export default function RepairClient() {
   const ignoreFetch = useRef(false);
 
   useEffect(() => {
-    if (!name) {
+    if (!name || !consent) {
       setSuggestions([]);
       return;
     }
@@ -65,12 +66,12 @@ export default function RepairClient() {
       return;
     }
     const delayDebounceFn = setTimeout(async () => {
-      const results = await suggestParty(query);
+      const results = await suggestParty(query, createPrivacyConsentReceipt());
       setSuggestions(results);
     }, 300);
 
     return () => clearTimeout(delayDebounceFn);
-  }, [name]);
+  }, [name, consent]);
 
   useEffect(() => {
     const handleClickOutside = () => setSuggestions([]);
@@ -88,6 +89,11 @@ export default function RepairClient() {
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (!consent) {
+      setError("Сначала отметьте отдельное согласие, затем прикрепите файл.");
+      e.target.value = "";
+      return;
+    }
 
     setIsUploading(true);
     setError(null);
@@ -95,6 +101,7 @@ export default function RepairClient() {
     try {
       const data = new FormData();
       data.append("file", file);
+      data.append("consent", JSON.stringify(createPrivacyConsentReceipt()));
       const res = await uploadFile(data);
       setFileUrl(res.url);
       setFileName(file.name);
@@ -115,6 +122,10 @@ export default function RepairClient() {
     e.preventDefault();
     const file = e.dataTransfer.files?.[0];
     if (!file) return;
+    if (!consent) {
+      setError("Сначала отметьте отдельное согласие, затем прикрепите файл.");
+      return;
+    }
 
     setIsUploading(true);
     setError(null);
@@ -122,6 +133,7 @@ export default function RepairClient() {
     try {
       const data = new FormData();
       data.append("file", file);
+      data.append("consent", JSON.stringify(createPrivacyConsentReceipt()));
       const res = await uploadFile(data);
       setFileUrl(res.url);
       setFileName(file.name);
@@ -167,6 +179,7 @@ export default function RepairClient() {
         serialNumber: serialNumber || "",
         defectDescription: defectDescription || "",
         attachedFile: fileUrl ? { name: fileName || "File", url: fileUrl, size: fileSize || "" } : null,
+        consent: createPrivacyConsentReceipt(),
         date: new Date().toISOString()
       };
 
@@ -176,7 +189,7 @@ export default function RepairClient() {
       }
 
       if (!res.spam && typeof window !== "undefined" && (window as any).ym) {
-        (window as any).ym(98916872, "reachGoal", "form_submit");
+        (window as any).ym(114625715, "reachGoal", "form_submit");
       }
 
       setSubmitted(true);
@@ -723,8 +736,9 @@ export default function RepairClient() {
                     style={{ marginTop: "3px" }}
                   />
                   <label htmlFor="repair-consent">
-                    Я согласен на <Link href="/agreement" target="_blank" style={{ color: "#2563eb" }}>обработку персональных данных</Link> в соответствии с <Link href="/privacy" target="_blank" style={{ color: "#2563eb" }}>политикой конфиденциальности</Link> <span aria-hidden="true">*</span>
+                    Даю отдельное согласие ООО «Алира» на обработку данных для рассмотрения заявки и связи со мной. <Link href="/agreement" target="_blank" style={{ color: "#2563eb" }}>Текст согласия</Link>. <span aria-hidden="true">*</span>
                   </label>
+                  <p style={{ margin: "6px 0 16px 25px", color: "#64748b", fontSize: 12, lineHeight: 1.4 }}>Порядок обработки описан в <Link href="/privacy" target="_blank" style={{ color: "#2563eb", textDecoration: "underline" }}>политике конфиденциальности</Link>.</p>
                 </div>
 
                 {/* Submit button */}

@@ -3,18 +3,21 @@
 import React, { useState } from "react";
 import { Calculator, CheckCircle2, ShieldCheck, ArrowRight, RotateCcw } from "lucide-react";
 import { saveSubmission } from "@/app/actions/cms";
+import Link from "next/link";
+import { createPrivacyConsentReceipt } from "@/lib/privacyConsent";
 
 export const MetrologyCalculator: React.FC = () => {
   const [serviceType, setServiceType] = useState("calibration");
   const [category, setCategory] = useState("optical");
   const [quantity, setQuantity] = useState("1-5");
   const [contact, setContact] = useState("");
+  const [consent, setConsent] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!contact) return;
+    if (!contact || !consent) return;
     setIsSubmitting(true);
     try {
       const res = await saveSubmission({
@@ -23,6 +26,7 @@ export const MetrologyCalculator: React.FC = () => {
         category,
         quantity,
         phone: contact,
+        consent: createPrivacyConsentReceipt(),
         date: new Date().toISOString()
       });
       if (!res.success) throw new Error("Не удалось сохранить заявку");
@@ -193,7 +197,7 @@ export const MetrologyCalculator: React.FC = () => {
 
                   <button
                     type="submit"
-                    disabled={isSubmitting}
+                    disabled={isSubmitting || !consent}
                     style={{
                       padding: "14px 28px",
                       borderRadius: "10px",
@@ -213,6 +217,10 @@ export const MetrologyCalculator: React.FC = () => {
                   </button>
                 </div>
               </div>
+              <label style={{ display: "flex", alignItems: "flex-start", gap: 8, marginTop: 16, color: "#cbd5e1", fontSize: 12, lineHeight: 1.45 }}>
+                <input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} required style={{ marginTop: 2 }} />
+                <span>Даю отдельное согласие ООО «Алира» на обработку данных для рассмотрения заявки и связи со мной. <Link href="/agreement" target="_blank" style={{ textDecoration: "underline" }}>Текст согласия</Link>. <Link href="/privacy" target="_blank" style={{ textDecoration: "underline" }}>Политика конфиденциальности</Link>.</span>
+              </label>
             </form>
           )}
         </div>

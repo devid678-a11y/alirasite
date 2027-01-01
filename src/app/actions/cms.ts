@@ -5,6 +5,7 @@ import { storeSubmission } from "../admin/submissions";
 import path from "path";
 import { revalidatePath } from "next/cache";
 import { canonicalCatalogSegment, getCanonicalCategoryPath } from "@/app/catalog/catalog-utils";
+import { isValidPrivacyConsentReceipt } from "@/lib/privacyConsent";
 
 const STRAPI_URL = process.env.STRAPI_URL || 'http://127.0.0.1:1337';
 const PRODUCTS_FILE = "./src/data/products.json";
@@ -476,6 +477,9 @@ async function sendTelegramNotification(data: any) {
 
 export async function saveSubmission(data: Record<string, unknown>) {
   try {
+    if (!isValidPrivacyConsentReceipt(data?.consent)) {
+      return { success: false, error: "Нужно отдельно подтвердить согласие на обработку данных." };
+    }
     const newSubmission = await storeSubmission(data);
     if (newSubmission.spam) return { success: true, spam: true };
 
@@ -494,6 +498,9 @@ export async function uploadFile(formData: FormData) {
   try {
     const file = formData.get("file") as File;
     if (!file) throw new Error("No file selected");
+    let consent: unknown;
+    try { consent = JSON.parse(String(formData.get("consent") || "")); } catch {}
+    if (!isValidPrivacyConsentReceipt(consent)) throw new Error("Нужно отдельно подтвердить согласие перед загрузкой файла.");
     const bytes = await file.arrayBuffer();
     const buffer = Buffer.from(bytes);
     const uploadDir = path.join(process.cwd(), "public", "uploads");
@@ -509,8 +516,9 @@ export async function uploadFile(formData: FormData) {
   }
 }
 
-export async function suggestParty(query: string) {
+export async function suggestParty(query: string, consentReceipt: unknown) {
   try {
+    if (!isValidPrivacyConsentReceipt(consentReceipt) || typeof query !== "string" || query.trim().length < 3 || query.length > 200) return [];
     const token = process.env.DADATA_API_TOKEN;
     if (!token) {
       console.error("DaData suggestions are not configured: set DADATA_API_TOKEN.");
@@ -519,7 +527,7 @@ export async function suggestParty(query: string) {
     const res = await fetch("https://suggestions.dadata.ru/suggestions/api/4_1/rs/suggest/party", {
       method: "POST",
       headers: { "Content-Type": "application/json", "Accept": "application/json", "Authorization": `Token ${token}` },
-      body: JSON.stringify({ query, count: 5 })
+      body: JSON.stringify({ query: query.trim(), count: 5 })
     });
     if (!res.ok) throw new Error(`DaData API returned status ${res.status}`);
     const data = await res.json();

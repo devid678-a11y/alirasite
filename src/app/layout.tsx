@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { Roboto } from "next/font/google";
-import Script from "next/script";
 import "./globals.css";
 
 const roboto = Roboto({
@@ -48,6 +47,7 @@ import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { ModalProvider } from "@/context/ModalContext";
 import { ContactModal } from "@/components/ContactModal";
+import { PrivacyControls } from "@/components/PrivacyControls";
 import { getPagesData } from "@/app/actions/cms";
 
 export default async function RootLayout({
@@ -102,29 +102,15 @@ export default async function RootLayout({
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteJsonLd) }}
         />
-        <Script id="yandex-metrika" strategy="beforeInteractive">
-          {`
-            (function(m,e,t,r,i,k,a){
-                m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};
-                m[i].l=1*new Date();
-                for (var j = 0; j < document.scripts.length; j++) {if (document.scripts[j].src === r) { return; }}
-                k=e.createElement(t),a=e.getElementsByTagName(t)[0],k.async=1,k.src=r,a.parentNode.insertBefore(k,a)
-            })(window, document,'script','https://mc.yandex.ru/metrika/tag.js?id=114625715', 'ym');
-
-            ym(114625715, 'init', {ssr:true, webvisor:true, clickmap:true, ecommerce:"dataLayer", referrer: document.referrer, url: location.href, accurateTrackBounce:true, trackLinks:true});
-          `}
-        </Script>
       </head>
       <body style={{ fontFamily: "var(--font-roboto), sans-serif" }}>
-        <noscript><div><img src="https://mc.yandex.ru/watch/114625715" style={{ position: "absolute", left: "-9999px" }} alt="" /></div></noscript>
         <ModalProvider>
           <Header data={headerData} />
           <main style={{ flexGrow: 1 }}>{children}</main>
           <Footer />
           <ContactModal />
         </ModalProvider>
-        <Script src="//code.jivo.ru/widget/DeHx9ZcLLI" strategy="afterInteractive" />
-        
+        <PrivacyControls />
       </body>
     </html>
   );

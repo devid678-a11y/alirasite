@@ -4,6 +4,7 @@ import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import Link from "next/link";
 import { ArrowRight, CheckCircle2, Paperclip } from "lucide-react";
 import { saveSubmission, uploadFile } from "@/app/actions/cms";
+import { createPrivacyConsentReceipt } from "@/lib/privacyConsent";
 import s from "@/app/home.module.css";
 
 const acceptedExtensions = new Set(["pdf", "doc", "docx", "xls", "xlsx", "csv"]);
@@ -66,6 +67,7 @@ export default function HomeInstrumentListForm() {
     try {
       const uploadData = new FormData();
       uploadData.append("file", file);
+      uploadData.append("consent", JSON.stringify(createPrivacyConsentReceipt()));
       const uploadedFile = await uploadFile(uploadData);
       const result = await saveSubmission({
         type: "specification_upload",
@@ -74,13 +76,13 @@ export default function HomeInstrumentListForm() {
         email: isEmail ? trimmedContact : "",
         message: "Просьба рассчитать стоимость и сроки поверки или калибровки по перечню приборов.",
         attachedFile: { name: file.name, url: uploadedFile.url, size: uploadedFile.size },
-        consent: true,
+        consent: createPrivacyConsentReceipt(),
         date: new Date().toISOString(),
       });
       if (result?.success === false) throw new Error(result.error || "Не удалось отправить заявку.");
       if (!result.spam && typeof window !== "undefined") {
         const ymWindow = window as unknown as { ym?: (...args: unknown[]) => void };
-        ymWindow.ym?.(98916872, "reachGoal", "form_submit");
+        ymWindow.ym?.(114625715, "reachGoal", "form_submit");
       }
       setSubmitted(true);
     } catch {
@@ -133,8 +135,9 @@ export default function HomeInstrumentListForm() {
       <div className={s.listFormFoot}>
         <label className={s.consentRow}>
           <input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} required />
-          <span>Согласен на <Link href="/agreement" target="_blank">обработку персональных данных</Link> и принимаю <Link href="/privacy" target="_blank">политику конфиденциальности</Link>. <span aria-hidden="true">*</span></span>
+          <span>Даю отдельное согласие ООО «Алира» на обработку данных для рассмотрения заявки и связи со мной. <Link href="/agreement" target="_blank">Текст согласия</Link>. <span aria-hidden="true">*</span></span>
         </label>
+        <span className={s.privacyHint}>Порядок обработки описан в <Link href="/privacy" target="_blank">политике конфиденциальности</Link>.</span>
         <span className={s.fileHint}>Excel, Word, PDF или CSV · до 10 МБ</span>
       </div>
       {error && <p className={s.formError} role="alert">{error}</p>}

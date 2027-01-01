@@ -6,6 +6,7 @@ import { CheckCircle2, FileText, Activity, Check, X, Wrench, Plus } from "lucide
 import { Button } from "@/components/Button";
 import styles from "./page.module.css";
 import { saveSubmission, suggestParty } from "@/app/actions/cms";
+import { createPrivacyConsentReceipt } from "@/lib/privacyConsent";
 
 export default function ServicesClient({
   servicesData,
@@ -257,7 +258,10 @@ export default function ServicesClient({
   const ignoreTestingFetch = useRef(false);
 
   useEffect(() => {
-    if (!mounted || !activeForm || activeForm !== "calibration") return;
+    if (!mounted || !activeForm || activeForm !== "calibration" || !calibContact.consent) {
+      setCalibSuggestions([]);
+      return;
+    }
     const query = calibContact.orgName;
     if (query.length < 3 || query.includes("ИНН:") || query.includes("КПП:")) {
       setCalibSuggestions([]);
@@ -268,15 +272,18 @@ export default function ServicesClient({
       return;
     }
     const delayDebounceFn = setTimeout(async () => {
-      const suggestions = await suggestParty(query);
+      const suggestions = await suggestParty(query, createPrivacyConsentReceipt());
       setCalibSuggestions(suggestions);
     }, 300);
 
     return () => clearTimeout(delayDebounceFn);
-  }, [calibContact.orgName, activeForm, mounted]);
+  }, [calibContact.orgName, activeForm, mounted, calibContact.consent]);
 
   useEffect(() => {
-    if (!mounted || !activeForm || activeForm !== "testing") return;
+    if (!mounted || !activeForm || activeForm !== "testing" || !testingForm.consent) {
+      setTestingSuggestions([]);
+      return;
+    }
     const query = testingForm.applicant;
     // Suggest only for short/single line text
     if (query.length < 3 || query.includes("\n") || query.includes("ИНН:")) {
@@ -288,12 +295,12 @@ export default function ServicesClient({
       return;
     }
     const delayDebounceFn = setTimeout(async () => {
-      const suggestions = await suggestParty(query);
+      const suggestions = await suggestParty(query, createPrivacyConsentReceipt());
       setTestingSuggestions(suggestions);
     }, 300);
 
     return () => clearTimeout(delayDebounceFn);
-  }, [testingForm.applicant, activeForm, mounted]);
+  }, [testingForm.applicant, activeForm, mounted, testingForm.consent]);
 
   // Click outside to close suggestions
   useEffect(() => {
@@ -418,6 +425,7 @@ export default function ServicesClient({
           message: calibContact.comment.trim() || ""
         },
         ...(devices.length ? { devices } : {}),
+        consent: createPrivacyConsentReceipt(),
         submittedAt: new Date().toISOString()
       };
 
@@ -427,8 +435,8 @@ export default function ServicesClient({
       }
       if (!res.spam && typeof window !== "undefined") {
         const ymWindow = window as unknown as { ym?: (...args: unknown[]) => void };
-        ymWindow.ym?.(98916872, "reachGoal", isVerification ? "verification_form_submit" : "calibration_form_submit");
-        ymWindow.ym?.(98916872, "reachGoal", "form_submit");
+        ymWindow.ym?.(114625715, "reachGoal", isVerification ? "verification_form_submit" : "calibration_form_submit");
+        ymWindow.ym?.(114625715, "reachGoal", "form_submit");
       }
       clearDraft("calibration");
       setSubmitted(true);
@@ -490,6 +498,7 @@ export default function ServicesClient({
           minpromtorg: testingForm.minpromtorg || "",
           paymentDetails: testingForm.paymentDetails || ""
         },
+        consent: createPrivacyConsentReceipt(),
         submittedAt: new Date().toISOString()
       };
 
@@ -778,9 +787,10 @@ export default function ServicesClient({
                           required
                         />
                         <span>
-                          Я согласен на <Link href="/agreement" target="_blank">обработку персональных данных</Link> в соответствии с <Link href="/privacy" target="_blank">политикой конфиденциальности</Link>. <span className={styles.requiredStar}>*</span>
+                          Даю отдельное согласие ООО «Алира» на обработку данных для рассмотрения заявки и связи со мной. <Link href="/agreement" target="_blank">Текст согласия</Link>. <span className={styles.requiredStar}>*</span>
                         </span>
                       </label>
+                      <p className={styles.privacyHint}>Порядок обработки описан в <Link href="/privacy" target="_blank">политике конфиденциальности</Link>.</p>
 
                       <Button variant="primary" type="submit" className={styles.submitBtn} disabled={isSubmitting}>
                         {isSubmitting
@@ -1056,9 +1066,10 @@ export default function ServicesClient({
                           required
                         />
                         <span>
-                          Я согласен на <Link href="/agreement" target="_blank">обработку персональных данных</Link> в соответствии с <Link href="/privacy" target="_blank">политикой конфиденциальности</Link>. <span className={styles.requiredStar}>*</span>
+                          Даю отдельное согласие ООО «Алира» на обработку данных для рассмотрения заявки и связи со мной. <Link href="/agreement" target="_blank">Текст согласия</Link>. <span className={styles.requiredStar}>*</span>
                         </span>
                       </label>
+                      <p className={styles.privacyHint}>Порядок обработки описан в <Link href="/privacy" target="_blank">политике конфиденциальности</Link>.</p>
 
                       <Button variant="primary" type="submit" style={{ width: "100%", padding: "14px" }} disabled={isSubmitting}>
                         {isSubmitting ? "Отправка..." : "Отправить запрос специалисту"}

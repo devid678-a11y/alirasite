@@ -5,6 +5,7 @@ import Link from "next/link";
 import { X, Upload, FileText, CheckCircle2, AlertCircle } from "lucide-react";
 
 import { uploadFile, saveSubmission, suggestParty } from "@/app/actions/cms";
+import { createPrivacyConsentReceipt } from "@/lib/privacyConsent";
 import styles from "./ContactModal.module.css";
 
 export const ContactForm: React.FC<{ formType?: string; productName?: string }> = ({ formType = "kp", productName }) => {
@@ -15,7 +16,7 @@ export const ContactForm: React.FC<{ formType?: string; productName?: string }> 
   const [fileUrl, setFileUrl] = useState<string | null>(null);
   const [fileName, setFileName] = useState<string | null>(null);
   const [fileSize, setFileSize] = useState<string | null>(null);
-  const [consent, setConsent] = useState(true);
+  const [consent, setConsent] = useState(false);
   
   const [isUploading, setIsUploading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -29,7 +30,7 @@ export const ContactForm: React.FC<{ formType?: string; productName?: string }> 
   const ignoreFetch = useRef(false);
 
   useEffect(() => {
-    if (!name) {
+    if (!name || !consent) {
       setSuggestions([]);
       return;
     }
@@ -43,12 +44,12 @@ export const ContactForm: React.FC<{ formType?: string; productName?: string }> 
       return;
     }
     const delayDebounceFn = setTimeout(async () => {
-      const results = await suggestParty(query);
+      const results = await suggestParty(query, createPrivacyConsentReceipt());
       setSuggestions(results);
     }, 300);
 
     return () => clearTimeout(delayDebounceFn);
-  }, [name]);
+  }, [name, consent]);
 
   // Click outside to close suggestions
   useEffect(() => {
@@ -86,6 +87,11 @@ export const ContactForm: React.FC<{ formType?: string; productName?: string }> 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (!consent) {
+      setError("Сначала отметьте отдельное согласие, затем прикрепите файл.");
+      e.target.value = "";
+      return;
+    }
 
     setIsUploading(true);
     setError(null);
@@ -93,6 +99,7 @@ export const ContactForm: React.FC<{ formType?: string; productName?: string }> 
     try {
       const data = new FormData();
       data.append("file", file);
+      data.append("consent", JSON.stringify(createPrivacyConsentReceipt()));
       
       const res = await uploadFile(data);
       setFileUrl(res.url);
@@ -114,6 +121,10 @@ export const ContactForm: React.FC<{ formType?: string; productName?: string }> 
     e.preventDefault();
     const file = e.dataTransfer.files?.[0];
     if (!file) return;
+    if (!consent) {
+      setError("Сначала отметьте отдельное согласие, затем прикрепите файл.");
+      return;
+    }
 
     setIsUploading(true);
     setError(null);
@@ -121,6 +132,7 @@ export const ContactForm: React.FC<{ formType?: string; productName?: string }> 
     try {
       const data = new FormData();
       data.append("file", file);
+      data.append("consent", JSON.stringify(createPrivacyConsentReceipt()));
       
       const res = await uploadFile(data);
       setFileUrl(res.url);
@@ -157,6 +169,7 @@ export const ContactForm: React.FC<{ formType?: string; productName?: string }> 
         email: email || "",
         message: message || "",
         attachedFile: fileUrl ? { name: fileName || "File", url: fileUrl, size: fileSize || "" } : null,
+        consent: createPrivacyConsentReceipt(),
         date: new Date().toISOString()
       };
 
@@ -167,7 +180,7 @@ export const ContactForm: React.FC<{ formType?: string; productName?: string }> 
       
       // Yandex.Metrika goal for form submission
       if (!res.spam && typeof window !== "undefined" && (window as any).ym) {
-        (window as any).ym(98916872, 'reachGoal', 'form_submit');
+        (window as any).ym(114625715, 'reachGoal', 'form_submit');
       }
       
       setIsSuccess(true);
@@ -325,8 +338,9 @@ export const ContactForm: React.FC<{ formType?: string; productName?: string }> 
                 required 
               />
               <label htmlFor="modal-consent" className={styles.consentLabel}>
-                Я согласен на <Link href="/agreement" target="_blank" onClick={(e) => e.stopPropagation()}>обработку персональных данных</Link> в соответствии с <Link href="/privacy" target="_blank" onClick={(e) => e.stopPropagation()}>политикой конфиденциальности</Link> <span aria-hidden="true">*</span>
+                Даю отдельное согласие ООО «Алира» на обработку данных для рассмотрения заявки и связи со мной. <Link href="/agreement" target="_blank" onClick={(e) => e.stopPropagation()}>Текст согласия</Link>. <span aria-hidden="true">*</span>
               </label>
+              <p className={styles.privacyHint}>Порядок обработки описан в <Link href="/privacy" target="_blank" onClick={(e) => e.stopPropagation()}>политике конфиденциальности</Link>.</p>
             </div>
 
             <button 

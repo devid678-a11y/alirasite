@@ -468,10 +468,35 @@
   flex-shrink: 0;
 }
 
+.privacyHint {
+  margin: 6px 0 16px 25px;
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.privacyHint a {
+  color: #2563eb;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .consentRow a {
   color: #173b69;
   text-decoration: underline;
   text-underline-offset: 2px;
+}
+
+.modalConsentHint {
+  margin: 6px 0 14px 28px;
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.modalConsentHint a {
+  color: #2563eb;
+  text-decoration: underline;
 }
 
 /* Devices section */

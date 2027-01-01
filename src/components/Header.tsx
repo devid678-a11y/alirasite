@@ -22,7 +22,7 @@ export const Header: React.FC<{ data?: HeaderData }> = ({ data }) => {
 
   const trackPhoneClick = () => {
     if (typeof window !== "undefined" && (window as any).ym) {
-      (window as any).ym(98916872, "reachGoal", "click_phone");
+      (window as any).ym(114625715, "reachGoal", "click_phone");
     }
   };
 

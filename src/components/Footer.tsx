@@ -2,6 +2,7 @@ import React from "react";
 import Link from "next/link";
 import styles from "./Footer.module.css";
 import { getPagesData } from "@/app/actions/cms";
+import { PrivacySettingsButton } from "@/components/PrivacyControls";
 
 export async function Footer() {
   const pagesData = await getPagesData();
@@ -46,6 +47,7 @@ export async function Footer() {
         <div className={styles.bottomLinks}>
           <Link href="/privacy">Политика конфиденциальности</Link>
           <Link href="/agreement">Согласие на обработку персональных данных</Link>
+          <PrivacySettingsButton />
         </div>
       </div>
     </footer>

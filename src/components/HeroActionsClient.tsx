@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Package, Upload, CheckCircle2, FileText, ArrowRight, ShieldCheck } from "lucide-react";
 import { useModal } from "@/context/ModalContext";
 import { uploadFile, saveSubmission } from "@/app/actions/cms";
+import { createPrivacyConsentReceipt } from "@/lib/privacyConsent";
 import styles from "@/app/page.module.css";
 
 export const HeroActionsClient: React.FC = () => {
@@ -13,24 +14,27 @@ export const HeroActionsClient: React.FC = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [phone, setPhone] = useState("");
+  const [consent, setConsent] = useState(false);
 
   const handleFileSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!file) return;
+    if (!file || !consent) return;
     setIsSubmitting(true);
     try {
       const formData = new FormData();
       formData.append("file", file);
+      formData.append("consent", JSON.stringify(createPrivacyConsentReceipt()));
       const fileRes = await uploadFile(formData);
       const res = await saveSubmission({
         type: "specification_upload",
         phone: phone,
         attachedFile: { name: file.name, url: fileRes.url, size: fileRes.size },
+        consent: createPrivacyConsentReceipt(),
         date: new Date().toISOString()
       });
       if (!res.success) throw new Error("Не удалось сохранить заявку");
       if (!res.spam && typeof window !== "undefined" && (window as any).ym) {
-        (window as any).ym(98916872, 'reachGoal', 'form_submit');
+        (window as any).ym(114625715, 'reachGoal', 'form_submit');
       }
       setSubmitted(true);
     } catch (err) {
@@ -149,6 +153,10 @@ export const HeroActionsClient: React.FC = () => {
                 {isSubmitting ? "Отправка..." : <>Рассчитать <ArrowRight size={14} /></>}
               </button>
             </div>
+            <label style={{ flex: "1 0 100%", display: "flex", alignItems: "flex-start", gap: 8, color: "#52647a", fontSize: 12, lineHeight: 1.4 }}>
+              <input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} required style={{ marginTop: 2 }} />
+              <span>Даю отдельное согласие ООО «Алира» на обработку данных для рассмотрения заявки и связи со мной. <Link href="/agreement" target="_blank">Текст согласия</Link>. Порядок обработки — в <Link href="/privacy" target="_blank">политике конфиденциальности</Link>.</span>
+            </label>
           </form>
         )}
       </div>
