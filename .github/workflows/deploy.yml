@@ -107,9 +107,21 @@ jobs:
             if [ -n "$active_build" ] && [ "$stale_real" = "$active_build" ]; then
               continue
             fi
+            case "$stale_build" in
+              .next-release-*|.next-legacy-*) ;;
+              *) echo "Refusing to remove unexpected path: $stale_build" >&2; exit 1 ;;
+            esac
+            case "$stale_real" in
+              /var/www/alira/.next-release-*|/var/www/alira/.next-legacy-*) ;;
+              *) echo "Refusing to remove path outside inactive release directories: $stale_build -> $stale_real" >&2; exit 1 ;;
+            esac
             echo "Removing inactive build $stale_build"
             if ! rm -rf -- "$stale_build"; then
-              echo "Could not fully remove inactive build $stale_build; continuing deployment" >&2
+              sudo -n rm -rf -- "$stale_build"
+            fi
+            if [ -e "$stale_build" ] || [ -L "$stale_build" ]; then
+              echo "Could not remove inactive build $stale_build" >&2
+              exit 1
             fi
           done
 
