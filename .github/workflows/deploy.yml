@@ -95,6 +95,10 @@ jobs:
 
           cd /var/www/alira
 
+          # Remove only this deploy user's npm download cache before checking free space.
+          # It contains rebuildable packages, not application or customer data.
+          npm cache clean --force || true
+
           # Remove inactive release directories before building to recover disk space.
           # Preserve the build currently linked as .next so the live process stays untouched.
           active_build=""
@@ -117,11 +121,7 @@ jobs:
             esac
             echo "Removing inactive build $stale_build"
             if ! rm -rf -- "$stale_build"; then
-              sudo -n rm -rf -- "$stale_build"
-            fi
-            if [ -e "$stale_build" ] || [ -L "$stale_build" ]; then
-              echo "Could not remove inactive build $stale_build" >&2
-              exit 1
+              echo "Could not remove inactive build as $(id -un); leaving it untouched. The free-space check below decides whether deployment can continue." >&2
             fi
           done
 
@@ -148,8 +148,6 @@ jobs:
 
           npm install --package-lock-only --ignore-scripts --no-audit --no-fund
           npm ci
-          # Keep the package cache from accumulating between production releases.
-          npm cache clean --force || true
           NEXT_DIST_DIR="$build_dir" npm run build
           test -f "$build_dir/standalone/server.js"
 
