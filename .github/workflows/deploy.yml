@@ -99,31 +99,9 @@ jobs:
           # It contains rebuildable packages, not application or customer data.
           npm cache clean --force || true
 
-          # Remove inactive release directories before building to recover disk space.
-          # Preserve the build currently linked as .next so the live process stays untouched.
-          active_build=""
-          if [ -L .next ]; then
-            active_build="$(readlink -f .next || true)"
-          fi
-          for stale_build in .next-release-* .next-legacy-*; do
-            [ -e "$stale_build" ] || [ -L "$stale_build" ] || continue
-            stale_real="$(readlink -f "$stale_build" || true)"
-            if [ -n "$active_build" ] && [ "$stale_real" = "$active_build" ]; then
-              continue
-            fi
-            case "$stale_build" in
-              .next-release-*|.next-legacy-*) ;;
-              *) echo "Refusing to remove unexpected path: $stale_build" >&2; exit 1 ;;
-            esac
-            case "$stale_real" in
-              /var/www/alira/.next-release-*|/var/www/alira/.next-legacy-*) ;;
-              *) echo "Refusing to remove path outside inactive release directories: $stale_build -> $stale_real" >&2; exit 1 ;;
-            esac
-            echo "Removing inactive build $stale_build"
-            if ! rm -rf -- "$stale_build"; then
-              echo "Could not remove inactive build as $(id -un); leaving it untouched. The free-space check below decides whether deployment can continue." >&2
-            fi
-          done
+          # A root-owned helper removes only inactive generated build folders.
+          # The live .next target is checked and preserved by the helper.
+          sudo -n /usr/local/sbin/alira-clean-inactive-builds
 
           available_kib="$(df -Pk . | awk 'NR == 2 { print $4 }')"
           if [ "${available_kib:-0}" -lt 1572864 ]; then

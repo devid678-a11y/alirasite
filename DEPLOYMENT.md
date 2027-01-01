@@ -62,7 +62,16 @@ chmod 440 /etc/sudoers.d/alira-deploy
 visudo -cf /etc/sudoers.d/alira-deploy
 ```
 
-Do not grant `alira-deploy` unrestricted sudo. Confirm it can run `npm ci`, `npm run build`, and `sudo -n /usr/local/sbin/alira-pm2-restart`. The workflow uses `/var/www/alira`, PM2 process `alira-cert`, and health-check port `3000`.
+Install the guarded build cleanup command and grant the deploy account permission to run only that command without arguments:
+
+```sh
+install -o root -g root -m 750 deploy/alira-clean-inactive-builds.sh /usr/local/sbin/alira-clean-inactive-builds
+printf '%s\n' 'alira-deploy ALL=(root) NOPASSWD: /usr/local/sbin/alira-clean-inactive-builds ""' > /etc/sudoers.d/alira-clean-inactive-builds
+chmod 440 /etc/sudoers.d/alira-clean-inactive-builds
+visudo -cf /etc/sudoers.d/alira-clean-inactive-builds
+```
+
+Do not grant `alira-deploy` unrestricted sudo. Confirm it can run `npm ci`, `npm run build`, `sudo -n /usr/local/sbin/alira-clean-inactive-builds`, and `sudo -n /usr/local/sbin/alira-pm2-restart`. The cleanup helper keeps the active `.next` target and removes only inactive `.next-release-*` and `.next-legacy-*` directories under `/var/www/alira`. The workflow uses PM2 process `alira-cert` and health-check port `3000`.
 
 The standalone build links `public/uploads/` back to the persistent upload directory instead of duplicating its multi-gigabyte contents under `.next/standalone`.
 
