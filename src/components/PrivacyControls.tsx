@@ -128,7 +128,7 @@ export function PrivacySettingsButton() {
       className={styles.footerButton}
       onClick={() => window.dispatchEvent(new Event("alira:open-privacy-settings"))}
     >
-      Настройки cookies
+      Изменить выбор cookies
     </button>
   );
 }
@@ -172,50 +172,21 @@ export function PrivacyControls() {
 
   return (
     <>
-      {!saved && !settingsOpen && (
-        <aside className={styles.notice} aria-label="Настройки cookies">
+      {(!saved || settingsOpen) && (
+        <aside className={styles.notice} aria-label="Выбор cookies">
           <div className={styles.copy}>
-            <strong>Настройки cookies</strong>
             <p>
-              Необходимые технологии обеспечивают работу сайта. С вашего разрешения подключим Яндекс Метрику и чат Jivo.
+              Мы используем cookie для работы сайта, аналитики и онлайн-чата.
               <Link href="/privacy#cookies"> Подробнее в политике</Link>.
             </p>
           </div>
           <div className={styles.actions}>
             <button type="button" className={styles.secondary} onClick={() => save(noOptionalServices)}>Только необходимые</button>
-            <button type="button" className={styles.primary} onClick={() => save({ analytics: true, chat: true })}>Разрешить аналитику и чат</button>
-            <button type="button" className={styles.linkButton} onClick={() => setSettingsOpen(true)}>Настроить</button>
+            <button type="button" className={styles.primary} onClick={() => save({ analytics: true, chat: true })}>Принять</button>
           </div>
         </aside>
       )}
 
-      {settingsOpen && (
-        <section className={styles.settings} aria-label="Выбор дополнительных сервисов">
-          <div className={styles.settingsHeader}>
-            <div>
-              <strong>Настройки cookies</strong>
-              <p>Необходимые технологии всегда включены. Остальные можно выключить.</p>
-            </div>
-            <button type="button" className={styles.close} onClick={() => setSettingsOpen(false)} aria-label="Закрыть настройки">×</button>
-          </div>
-          <label className={styles.option}>
-            <span><strong>Необходимые</strong><small>Защита и работа сайта</small></span>
-            <input type="checkbox" checked disabled aria-label="Необходимые технологии включены" />
-          </label>
-          <label className={styles.option}>
-            <span><strong>Аналитика</strong><small>Яндекс Метрика и Вебвизор</small></span>
-            <input type="checkbox" checked={preferences.analytics} onChange={(event) => setPreferences((current) => ({ ...current, analytics: event.target.checked }))} />
-          </label>
-          <label className={styles.option}>
-            <span><strong>Онлайн-чат</strong><small>Jivo</small></span>
-            <input type="checkbox" checked={preferences.chat} onChange={(event) => setPreferences((current) => ({ ...current, chat: event.target.checked }))} />
-          </label>
-          <div className={styles.actions}>
-            <button type="button" className={styles.secondary} onClick={() => save(noOptionalServices)}>Только необходимые</button>
-            <button type="button" className={styles.primary} onClick={() => save(preferences)}>Сохранить выбор</button>
-          </div>
-        </section>
-      )}
     </>
   );
 }
