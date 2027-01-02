@@ -481,3 +481,8 @@
   from { transform: scale(0.95); opacity: 0; }
   to { transform: scale(1); opacity: 1; }
 }
+.keySpecs{margin:18px 0;display:grid;gap:8px;font-size:14px}
+.keySpecs>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.keySpecs dt{color:#596779;overflow-wrap:anywhere}
+.keySpecs dd{margin:0;color:#202b38;overflow-wrap:anywhere}
+.actionHint{font-size:13px;line-height:1.5;color:#596779;margin:10px 0 0}

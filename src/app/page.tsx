@@ -34,14 +34,14 @@ export default function Home() {
             <p className={s.eyebrow}><span aria-hidden="true" /> АЛИРА · МЕТРОЛОГИЧЕСКИЕ УСЛУГИ ДЛЯ ПРЕДПРИЯТИЙ</p>
             <h1 id="home-title">Поверка и испытания средств измерений в Москве</h1>
             <p className={s.lead}>
-              Поверяем оптические и радиочастотные СИ, проводим испытания для утверждения типа и оформляем результат. Берём организацию работ на себя.
+              Организуем поверку средств измерений и оформление результатов во ФГИС «Аршин». Рассчитаем стоимость и сроки по модели или перечню приборов.
             </p>
             <div className={s.actions}>
               <Link href="/services/verification?form=calibration" className={s.primaryButton}>
                 Рассчитать поверку <ArrowRight size={18} aria-hidden="true" />
               </Link>
-              <Link href="/services/gosreestr?form=testing" className={s.textLink}>
-                Внесение в Госреестр <ArrowUpRight size={17} aria-hidden="true" />
+              <Link href="#request-title" className={s.textLink}>
+                Отправить перечень <ArrowUpRight size={17} aria-hidden="true" />
               </Link>
             </div>
           </div>
@@ -92,6 +92,7 @@ export default function Home() {
             <p className={s.moduleLabel}>ПОВЕРКА И КАЛИБРОВКА</p>
             <h2 id="request-title">Есть перечень приборов?</h2>
             <p>Пришлите список средств измерений на поверку или калибровку — рассчитаем стоимость и сроки.</p>
+            <Link href="/services/verification?form=calibration" className={s.singleInstrument}>Указать один прибор <ArrowUpRight size={16} aria-hidden="true" /></Link>
           </div>
           <HomeInstrumentListForm />
         </section>

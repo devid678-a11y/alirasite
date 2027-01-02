@@ -139,6 +139,7 @@ export default function HomeInstrumentListForm() {
         </label>
         <span className={s.privacyHint}>Порядок обработки описан в <Link href="/privacy" target="_blank">политике конфиденциальности</Link>.</span>
         <span className={s.fileHint}>Excel, Word, PDF или CSV · до 10 МБ</span>
+        <span className={s.fileHint}>После отправки специалист свяжется с вами для уточнения стоимости и сроков.</span>
       </div>
       {error && <p className={s.formError} role="alert">{error}</p>}
     </form>
