@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { checkAuth } from "@/lib/admin-auth";
+import { getAdminAuthDiagnostics } from "@/lib/admin-auth";
 import { listArticles } from "@/lib/blog";
 import { save } from "./actions";
 import styles from "./styles.module.css";
@@ -8,10 +8,13 @@ import Editor from "./Editor";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Статьи | Админка", robots: { index: false, follow: false } };
-export default async function ArticlesAdmin({ searchParams }: { searchParams: Promise<{ edit?: string }> }) {
-  if (!await checkAuth()) redirect("/admin/login");
+export default async function ArticlesAdmin({ searchParams }: { searchParams: Promise<{ edit?: string; authDebug?: string }> }) {
+  const params = await searchParams;
+  const auth = await getAdminAuthDiagnostics();
+  if (params.authDebug === "1") return <main style={{ padding: 24 }}><pre>{JSON.stringify(auth)}</pre></main>;
+  if (!auth.matches) redirect("/admin/login");
   const articles = await listArticles();
-  const { edit } = await searchParams;
+  const { edit } = params;
   const selected = articles.find(item => item.id === edit);
   return <main className={styles.page}><div className={styles.wrap}>
     <nav><Link href="/admin">← Заявки</Link> · <Link href="/blog">Открыть блог</Link></nav>

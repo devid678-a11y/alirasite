@@ -20,9 +20,18 @@ export function createAdminSessionSignature() {
 }
 
 export async function checkAuth(): Promise<boolean> {
+  return (await getAdminAuthDiagnostics()).matches;
+}
+
+export async function getAdminAuthDiagnostics() {
   const cookieStore = await cookies();
   const cookie = cookieStore.get(ADMIN_COOKIE_NAME);
   const expected = createAdminSessionSignature();
-  if (!cookie || !expected) return false;
-  return safeEqual(cookie.value, expected);
+  return {
+    cookiePresent: Boolean(cookie),
+    signatureConfigured: Boolean(expected),
+    cookieLength: cookie?.value.length ?? 0,
+    signatureLength: expected?.length ?? 0,
+    matches: Boolean(cookie && expected && safeEqual(cookie.value, expected)),
+  };
 }
