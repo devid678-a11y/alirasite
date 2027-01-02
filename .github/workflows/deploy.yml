@@ -74,7 +74,7 @@ jobs:
             -o IdentitiesOnly=yes \
             -o StrictHostKeyChecking=yes \
             "$DEPLOY_USER@$DEPLOY_HOST" \
-            'rm -f -- /var/www/alira/src/app/api/admin-auth-diagnostic/route.ts'
+            'rm -f -- /var/www/alira/src/app/api/admin-auth-diagnostic/route.ts /var/www/alira/.next/types/validator.ts'
 
       - name: Remove legacy LLS product footnotes
         env:
