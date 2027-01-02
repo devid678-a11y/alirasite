@@ -6,6 +6,7 @@ import { createHmac, timingSafeEqual } from "crypto";
 
 const COOKIE_NAME = "alira_admin";
 const SESSION_TTL_SECONDS = 60 * 60 * 12;
+const runtimeEnv = (name: string) => process.env[name];
 
 function safeEqual(a: string, b: string) {
   const aBuffer = Buffer.from(a);
@@ -14,7 +15,7 @@ function safeEqual(a: string, b: string) {
 }
 
 function sessionSignature() {
-  const secret = process.env.ADMIN_COOKIE_SECRET;
+  const secret = runtimeEnv("ADMIN_COOKIE_SECRET");
   if (!secret) return null;
   return createHmac("sha256", secret).update("alira-admin-session").digest("hex");
 }
@@ -22,8 +23,8 @@ function sessionSignature() {
 export async function loginAdmin(formData: FormData) {
   const username = formData.get("username");
   const password = formData.get("password");
-  const expectedUsername = process.env.ADMIN_USERNAME;
-  const expectedPassword = process.env.ADMIN_PASSWORD;
+  const expectedUsername = runtimeEnv("ADMIN_USERNAME");
+  const expectedPassword = runtimeEnv("ADMIN_PASSWORD");
   const signature = sessionSignature();
 
   if (!expectedUsername || !expectedPassword || !signature) {
