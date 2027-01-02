@@ -1,4 +1,4 @@
-import { checkAuth } from "@/app/actions/auth";
+import { checkAuth } from "@/lib/admin-auth";
 import { isSpam, loadSubmissions } from "../submissions";
 import { NextResponse } from "next/server";
 
