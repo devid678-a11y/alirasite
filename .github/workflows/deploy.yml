@@ -65,7 +65,7 @@ jobs:
             --exclude='verify_product.ps1' \
             ./ "$DEPLOY_USER@$DEPLOY_HOST:/var/www/alira/"
 
-      - name: Remove temporary admin auth diagnostic
+      - name: Remove stale admin middleware and diagnostic artifacts
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
@@ -74,7 +74,7 @@ jobs:
             -o IdentitiesOnly=yes \
             -o StrictHostKeyChecking=yes \
             "$DEPLOY_USER@$DEPLOY_HOST" \
-            'rm -f -- /var/www/alira/src/app/api/admin-auth-diagnostic/route.ts /var/www/alira/.next/types/validator.ts'
+            'rm -f -- /var/www/alira/middleware.ts /var/www/alira/src/app/api/admin-auth-diagnostic/route.ts /var/www/alira/.next/types/validator.ts'
 
       - name: Remove legacy LLS product footnotes
         env:
