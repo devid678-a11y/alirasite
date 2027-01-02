@@ -34,6 +34,7 @@ export async function Footer() {
           <Link href="/services/verification">Поверка приборов</Link>
           <Link href="/services/gosreestr">Внесение в Госреестр</Link>
           <Link href="/registry">Госреестр СИ (ФГИС «АРШИН»)</Link>
+          <Link href="/blog">Статьи</Link>
         </div>
         <div className={styles.column}>
           <h3>Контакты</h3>

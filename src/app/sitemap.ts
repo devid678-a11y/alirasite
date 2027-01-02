@@ -3,6 +3,7 @@ import { MetadataRoute } from "next";
 import { getPublicCategories, getPublicProducts } from "@/catalog-data/public-catalog";
 import { canonicalCatalogSegment, getCanonicalCategoryPath } from "./catalog/catalog-utils";
 import { brandDirectory, matchesBrand } from "@/catalog-data/brands";
+import { listArticles } from "@/lib/blog";
 
 const getCategoryPath = getCanonicalCategoryPath;
 export const dynamic = "force-dynamic";
@@ -14,6 +15,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const staticRoutes = [
     "",
     "/about",
+    "/blog",
     "/contacts",
     "/services",
     "/brands",
@@ -83,6 +85,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     console.error("Sitemap product fetch error:", err);
   }
 
-  return [...new Map([...staticRoutes, ...categoryRoutes, ...productRoutes].map(route => [route.url, route])).values()];
+  const articleRoutes = (await listArticles()).filter(a => a.published).map(a => ({ url: `${baseUrl}/blog/${a.slug}`, lastModified: new Date(a.updatedAt) }));
+  return [...new Map([...staticRoutes, ...categoryRoutes, ...productRoutes, ...articleRoutes].map(route => [route.url, route])).values()];
 }
 

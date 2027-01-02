@@ -48,6 +48,7 @@ jobs:
             --exclude='.env.*' \
             --exclude='public/uploads/' \
             --exclude='src/data/*.json' \
+            --exclude='src/data/blog/' \
             --exclude='scratch/' \
             --exclude='deploy/' \
             --exclude='sshnet/' \

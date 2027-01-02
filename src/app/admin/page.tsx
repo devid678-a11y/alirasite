@@ -98,6 +98,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
               {" · "}<a href="/admin?folder=spam" aria-current={spamFolder ? "page" : undefined}>Спам ({spamCount})</a></p>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+            <a href="/admin/articles" style={{ padding: "10px 13px", border: "1px solid #bfd2e6", borderRadius: 9, background: "#fff", color: "#145e9b", fontWeight: 700 }}>Статьи</a>
             <a href={spamFolder ? "/admin/export?folder=spam" : "/admin/export"} style={{ display: "inline-block", padding: "10px 13px", border: "1px solid #bfd2e6", borderRadius: 9, background: "#fff", color: "#145e9b", textDecoration: "none", fontWeight: 700 }}>Скачать {spamFolder ? "спам" : "входящие"} (JSON)</a>
             <form action={logoutAdmin}>
               <button type="submit" style={{ padding: "10px 13px", border: "1px solid #bfd2e6", borderRadius: 9, background: "#fff", color: "#334155", fontWeight: 700, cursor: "pointer" }}>Выйти</button>
