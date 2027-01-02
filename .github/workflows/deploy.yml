@@ -39,7 +39,7 @@ jobs:
           test -n "$DEPLOY_HOST"
           test -n "$DEPLOY_USER"
           rsync -rlz --checksum \
-            -e 'ssh -i ~/.ssh/alira_deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes' \
+            -e 'ssh -i ~/.ssh/alira_deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15 -o ConnectionAttempts=3' \
             --exclude='.git/' \
             --exclude='.github/' \
             --exclude='.next/' \
@@ -73,6 +73,8 @@ jobs:
           ssh -i ~/.ssh/alira_deploy \
             -o IdentitiesOnly=yes \
             -o StrictHostKeyChecking=yes \
+            -o ConnectTimeout=15 \
+            -o ConnectionAttempts=3 \
             "$DEPLOY_USER@$DEPLOY_HOST" \
             'rm -f -- /var/www/alira/middleware.ts /var/www/alira/src/app/api/admin-auth-diagnostic/route.ts /var/www/alira/.next/types/validator.ts'
 
@@ -84,6 +86,8 @@ jobs:
           ssh -i ~/.ssh/alira_deploy \
             -o IdentitiesOnly=yes \
             -o StrictHostKeyChecking=yes \
+            -o ConnectTimeout=15 \
+            -o ConnectionAttempts=3 \
             "$DEPLOY_USER@$DEPLOY_HOST" \
             'cd /var/www/alira && node scripts/cleanup-lls-product-descriptions.mjs'
 
@@ -95,6 +99,10 @@ jobs:
           ssh -i ~/.ssh/alira_deploy \
             -o IdentitiesOnly=yes \
             -o StrictHostKeyChecking=yes \
+            -o ConnectTimeout=15 \
+            -o ConnectionAttempts=3 \
+            -o ServerAliveInterval=15 \
+            -o ServerAliveCountMax=4 \
             "$DEPLOY_USER@$DEPLOY_HOST" \
             bash -s -- "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" <<'REMOTE'
           set -euo pipefail
@@ -189,4 +197,4 @@ jobs:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
         run: |
-          ssh -i ~/.ssh/alira_deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes "$DEPLOY_USER@$DEPLOY_HOST" 'cd /var/www/alira && node scripts/indexnow-deploy.mjs'
+          ssh -i ~/.ssh/alira_deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15 -o ConnectionAttempts=3 "$DEPLOY_USER@$DEPLOY_HOST" 'cd /var/www/alira && node scripts/indexnow-deploy.mjs'
