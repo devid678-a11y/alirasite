@@ -181,16 +181,16 @@ export function PrivacyControls() {
             </p>
           </div>
           <div className={styles.actions}>
+            {settingsOpen && (
+              <button
+                type="button"
+                className={styles.secondary}
+                onClick={() => save(noOptionalServices)}
+              >
+                Отозвать согласие
+              </button>
+            )}
             <button type="button" className={styles.primary} onClick={() => save({ analytics: true, chat: true })}>Принять</button>
-            <button
-              type="button"
-              className={styles.close}
-              aria-label="Отклонить необязательные cookies"
-              title="Отклонить необязательные cookies"
-              onClick={() => save(noOptionalServices)}
-            >
-              ×
-            </button>
           </div>
         </aside>
       )}

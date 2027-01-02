@@ -5,7 +5,8 @@
   right: 16px;
   bottom: 16px;
   margin: 0 auto;
-  width: min(100% - 32px, 920px);
+  width: min(920px, calc(100vw - 32px));
+  box-sizing: border-box;
   border: 1px solid #d5e0ed;
   border-radius: 16px;
   padding: 18px 20px;
@@ -24,6 +25,7 @@
 
 .copy {
   flex: 1 1 360px;
+  min-width: 0;
 }
 
 .copy p {
@@ -36,6 +38,7 @@
   color: #1b5b9c;
   text-decoration: underline;
   text-underline-offset: 2px;
+  overflow-wrap: anywhere;
 }
 
 .actions {
@@ -61,16 +64,11 @@
   background: #173b69;
 }
 
-.close {
-  color: #1b5b9c;
+.secondary {
+  color: #173b69;
   border: 1px solid #cbd9e8;
   border-radius: 9px;
-  width: 40px;
-  min-height: 40px;
-  padding: 0;
-  background: transparent;
-  font-size: 25px;
-  line-height: 1;
+  background: #fff;
 }
 
 .footerButton {
@@ -94,11 +92,10 @@
 
   .actions {
     display: grid;
-    grid-template-columns: 1fr 40px;
+    grid-template-columns: 1fr;
   }
 
   .actions button {
     width: 100%;
   }
-
 }
