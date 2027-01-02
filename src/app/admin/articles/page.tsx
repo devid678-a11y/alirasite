@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { getAdminAuthDiagnostics } from "@/lib/admin-auth";
+import { checkAuth } from "@/lib/admin-auth";
 import { listArticles } from "@/lib/blog";
 import { save } from "./actions";
 import styles from "./styles.module.css";
@@ -8,11 +8,9 @@ import Editor from "./Editor";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Статьи | Админка", robots: { index: false, follow: false } };
-export default async function ArticlesAdmin({ searchParams }: { searchParams: Promise<{ edit?: string; authDebug?: string }> }) {
+export default async function ArticlesAdmin({ searchParams }: { searchParams: Promise<{ edit?: string }> }) {
   const params = await searchParams;
-  const auth = await getAdminAuthDiagnostics();
-  if (params.authDebug === "1") return <main style={{ padding: 24 }}><pre>{JSON.stringify(auth)}</pre></main>;
-  if (!auth.matches) redirect("/admin/login");
+  if (!await checkAuth()) redirect("/admin/login");
   const articles = await listArticles();
   const { edit } = params;
   const selected = articles.find(item => item.id === edit);
