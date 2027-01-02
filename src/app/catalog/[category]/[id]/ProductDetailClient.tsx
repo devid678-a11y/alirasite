@@ -180,6 +180,13 @@ export default function ProductDetailClient({
           )}
 
           {displayPrice && <div className={styles.price}>{displayPrice}</div>}
+          {displaySpecs && Object.keys(displaySpecs).length > 0 && (
+            <dl className={styles.keySpecs}>
+              {Object.entries(displaySpecs).filter(([, value]) => typeof value === "string" && value.trim()).slice(0, 4).map(([key, value]) => (
+                <div key={key}><dt>{key}</dt><dd>{String(value)}</dd></div>
+              ))}
+            </dl>
+          )}
 
           <div className={styles.actions}>
             <button
@@ -187,16 +194,10 @@ export default function ProductDetailClient({
               className={styles.primaryActionBtn}
               onClick={() => openModal("inquiry", activeVariant ? `${product.name} (${activeVariant.name})` : product.name)}
             >
-              Отправить заявку
-            </button>
-            <button
-              type="button"
-              className={styles.secondaryActionBtn}
-              onClick={() => openModal("kp", activeVariant ? `${product.name} (${activeVariant.name})` : product.name)}
-            >
-              Запросить КП
+              Запросить стоимость
             </button>
           </div>
+          <p className={styles.actionHint}>Уточним стоимость, наличие и срок поставки.</p>
         </div>
       </div>
 
