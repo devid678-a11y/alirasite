@@ -1,4 +1,5 @@
-import { checkAuth, logoutAdmin } from "@/app/actions/auth";
+import { logoutAdmin } from "@/app/actions/auth";
+import { checkAuth } from "@/lib/admin-auth";
 import { redirect } from "next/navigation";
 import { isSpam, spamReason, restoreSubmission, loadSubmissions, type Submission } from "./submissions";
 

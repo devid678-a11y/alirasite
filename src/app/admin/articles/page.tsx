@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { checkAuth } from "@/app/actions/auth";
+import { checkAuth } from "@/lib/admin-auth";
 import { listArticles } from "@/lib/blog";
 import { save } from "./actions";
 import styles from "./styles.module.css";

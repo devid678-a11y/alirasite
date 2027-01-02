@@ -1,5 +1,5 @@
 "use server";
-import { checkAuth } from "@/app/actions/auth";
+import { checkAuth } from "@/lib/admin-auth";
 import { saveArticle } from "@/lib/blog";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
