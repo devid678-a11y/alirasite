@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, Clock, FileText, Download, Eye } from "lucide-react";
+import { ArrowRight, CheckCircle2, Clock, FileText, Download, Eye } from "lucide-react";
 import { useModal } from "@/context/ModalContext";
 import styles from "./page.module.css";
 import { brandDirectory, matchesBrand } from "@/catalog-data/brands";
@@ -194,7 +194,7 @@ export default function ProductDetailClient({
               className={styles.primaryActionBtn}
               onClick={() => openModal("inquiry", activeVariant ? `${product.name} (${activeVariant.name})` : product.name)}
             >
-              Запросить стоимость
+              Запросить стоимость <ArrowRight size={17} aria-hidden="true" />
             </button>
           </div>
           <p className={styles.actionHint}>Уточним стоимость, наличие и срок поставки.</p>
