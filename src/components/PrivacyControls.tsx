@@ -176,13 +176,21 @@ export function PrivacyControls() {
         <aside className={styles.notice} aria-label="Выбор cookies">
           <div className={styles.copy}>
             <p>
-              Мы используем cookie для работы сайта, аналитики и онлайн-чата.
-              <Link href="/privacy#cookies"> Подробнее в политике</Link>.
+              Сайт использует cookie.
+              <Link href="/privacy#cookies"> Подробнее о подключаемых сервисах — в политике</Link>.
             </p>
           </div>
           <div className={styles.actions}>
-            <button type="button" className={styles.secondary} onClick={() => save(noOptionalServices)}>Только необходимые</button>
             <button type="button" className={styles.primary} onClick={() => save({ analytics: true, chat: true })}>Принять</button>
+            <button
+              type="button"
+              className={styles.close}
+              aria-label="Отклонить необязательные cookies"
+              title="Отклонить необязательные cookies"
+              onClick={() => save(noOptionalServices)}
+            >
+              ×
+            </button>
           </div>
         </aside>
       )}
