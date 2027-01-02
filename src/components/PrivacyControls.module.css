@@ -1,5 +1,4 @@
-.notice,
-.settings {
+.notice {
   position: fixed;
   z-index: 1000;
   left: 16px;
@@ -27,13 +26,7 @@
   flex: 1 1 360px;
 }
 
-.copy strong,
-.settingsHeader strong {
-  font-size: 15px;
-}
-
-.copy p,
-.settingsHeader p {
+.copy p {
   margin: 5px 0 0;
   color: #52647a;
   line-height: 1.45;
@@ -68,68 +61,16 @@
   background: #173b69;
 }
 
-.secondary {
-  color: #173b69;
-  border: 1px solid #cbd9e8;
-  background: #fff;
-}
-
-.linkButton,
 .close {
   color: #1b5b9c;
-  border: 0;
-  background: transparent;
-}
-
-.settings {
-  max-width: 470px;
-  right: 16px;
-  left: auto;
-}
-
-.settingsHeader {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 12px;
-}
-
-.close {
-  width: 32px;
-  height: 32px;
+  border: 1px solid #cbd9e8;
+  border-radius: 9px;
+  width: 40px;
+  min-height: 40px;
   padding: 0;
+  background: transparent;
   font-size: 25px;
   line-height: 1;
-}
-
-.option {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 18px;
-  padding: 12px 0;
-  border-top: 1px solid #edf1f6;
-  cursor: pointer;
-}
-
-.option span {
-  display: grid;
-  gap: 3px;
-}
-
-.option small {
-  color: #66758a;
-}
-
-.option input {
-  width: 18px;
-  height: 18px;
-  accent-color: #173b69;
-}
-
-.settings .actions {
-  margin-top: 12px;
 }
 
 .footerButton {
@@ -153,16 +94,11 @@
 
   .actions {
     display: grid;
-    grid-template-columns: 1fr;
+    grid-template-columns: 1fr 40px;
   }
 
   .actions button {
     width: 100%;
   }
 
-  .settings {
-    left: 16px;
-    right: 16px;
-    width: auto;
-  }
 }
