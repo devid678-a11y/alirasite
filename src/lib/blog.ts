@@ -35,10 +35,10 @@ export async function saveArticle(input: Omit<Article, "id" | "publishedAt" | "u
     const tmp = `${destination}.${randomUUID()}.tmp`;
     if (existing) {
       const historyDir = path.join(dir, "history", article.id);
-      await fs.mkdir(historyDir, { recursive: true, mode: 0o700 });
-      await fs.writeFile(path.join(historyDir, `${Date.now()}-${randomUUID()}.json`), JSON.stringify(existing, null, 2), { flag: "wx", mode: 0o600 });
+      await fs.mkdir(historyDir, { recursive: true, mode: 0o750 });
+      await fs.writeFile(path.join(historyDir, `${Date.now()}-${randomUUID()}.json`), JSON.stringify(existing, null, 2), { flag: "wx", mode: 0o640 });
     }
-    try { await fs.writeFile(tmp, JSON.stringify(article, null, 2), { flag: "wx", mode: 0o600 }); await fs.rename(tmp, destination); } finally { await fs.rm(tmp, { force: true }); }
+    try { await fs.writeFile(tmp, JSON.stringify(article, null, 2), { flag: "wx", mode: 0o640 }); await fs.rename(tmp, destination); } finally { await fs.rm(tmp, { force: true }); }
     return article;
   } finally { await handle.close(); await fs.unlink(lock); }
 }
